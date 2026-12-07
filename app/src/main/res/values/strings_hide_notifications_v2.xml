@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder channels -->
+    <string name="hide_notifications_v2_channel_silent_name">Hidden notifications (silent)</string>
+    <string name="hide_notifications_v2_channel_silent_description">Shown in place of notifications from locked apps that wouldn\'t have made a sound</string>
+    <string name="hide_notifications_v2_channel_alerting_name">Hidden notifications (alerting)</string>
+    <string name="hide_notifications_v2_channel_alerting_description">Shown in place of notifications from locked apps that would have made a sound. Pick the sound and pop-up behaviour here.</string>
+
+    <!-- Settings section -->
+    <string name="hide_notifications_v2_footer">Needs notification access. Hidden notifications can\'t be brought back, and calls, media, navigation and alarms are never touched. Apps stay readable while their unlock duration is running. Android shows a notification for a moment before any app is allowed to hide it, so a pop-up can briefly flash its content; turn off \"Pop on screen\" for locked apps to prevent that.</string>
+    <string name="hide_notifications_v2_per_app_title">Per-app settings</string>
+    <string name="hide_notifications_v2_per_app_desc">Choose how each locked app\'s notifications are hidden</string>
+    <plurals name="hide_notifications_v2_per_app_desc_count">
+        <item quantity="one">%1$d app has its own setting</item>
+        <item quantity="other">%1$d apps have their own setting</item>
+    </plurals>
+    <string name="hide_notifications_v2_sound_title">Notification sound</string>
+    <string name="hide_notifications_v2_sound_desc">Plays when a hidden notification would have made a sound. Tap to change the sound or vibration.</string>
+    <string name="hide_notifications_v2_popups_title">Stop pop-ups showing content</string>
+    <string name="hide_notifications_v2_popups_desc">Turn off \"Pop on screen\" for locked apps so their content never flashes up</string>
+
+    <!-- Pop-up helper dialog -->
+    <string name="hide_notifications_v2_popups_dialog_text">Android shows a new notification, and its pop-up, before %1$s is allowed to hide it, so the content can flash on screen for a moment. Pick a locked app and turn off \"Pop on screen\" (\"Floating notifications\" on some phones) for its notification categories. The \"Notification hidden\" placeholder still pops up and plays a sound instead.</string>
+    <string name="hide_notifications_v2_popups_dialog_empty">No apps are locked yet.</string>
+    <string name="hide_notifications_v2_close">Close</string>
+    <string name="hide_notifications_v2_open_failed">Couldn\'t open the notification settings of this app</string>
+
+    <!-- Per-app screen -->
+    <string name="hide_notifications_v2_screen_title">Per-app settings</string>
+    <string name="hide_notifications_v2_screen_subtitle">Hide notifications of locked apps</string>
+    <string name="hide_notifications_v2_screen_off">Hiding notifications is turned off. These choices take effect once it\'s on again.</string>
+    <string name="hide_notifications_v2_screen_empty">No apps are locked yet. Lock an app to choose how its notifications are hidden.</string>
+    <string name="hide_notifications_v2_mode_default">Use default</string>
+    <string name="hide_notifications_v2_mode_default_with">Use default (%1$s)</string>
+    <string name="hide_notifications_v2_mode_dont_hide">Don\'t hide</string>
+    <string name="hide_notifications_v2_mode_content">Hide content</string>
+    <string name="hide_notifications_v2_mode_completely">Hide completely</string>
+    <string name="hide_notifications_v2_mode_default_desc">Follow \"How to hide them\"</string>
+    <string name="hide_notifications_v2_mode_dont_hide_desc">Show this app\'s notifications as usual</string>
+    <string name="hide_notifications_v2_mode_content_desc">Replace them with a \"Notification hidden\" placeholder</string>
+    <string name="hide_notifications_v2_mode_completely_desc">Remove them without leaving anything behind</string>
+    <string name="hide_notifications_v2_app_notification_settings">Pop-up settings</string>
+    <string name="hide_notifications_v2_done">Done</string>
+</resources>

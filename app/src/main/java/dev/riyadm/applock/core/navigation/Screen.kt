@@ -20,4 +20,5 @@ sealed class Screen(val route: String) {
     object Profiles : Screen("profiles")
     object TrustedNetworks : Screen("trusted_networks")
     object IntruderPhotos : Screen("intruder_photos")
+    object HideNotificationsApps : Screen("hide_notifications_apps")
 }

@@ -208,4 +208,20 @@ class ImportSettingsTest {
         assertThat(dev.riyadm.applock.core.trusted.NetworkProfileSettings(context).isEnabled()).isFalse()
         assertThat(dev.riyadm.applock.core.trusted.NetworkProfileSettings(context).getDefaultProfileId()).isNull()
     }
+
+    @Test
+    fun hideNotificationAppModes_areRestoredAndSanitised() {
+        val applied = repo.importSettings(
+            mapOf("hide_notifications_app_modes" to "com.chat=show;junk;com.bank=hide;com.x=default")
+        )
+
+        assertThat(applied).isEqualTo(1)
+        assertThat(repo.getHideNotificationsAppModes()).containsExactly(
+            "com.chat", dev.riyadm.applock.features.notifications.AppHideMode.DONT_HIDE,
+            "com.bank", dev.riyadm.applock.features.notifications.AppHideMode.HIDE_COMPLETELY
+        )
+        assertThat(repo.exportSettings()).containsKey("hide_notifications_app_modes")
+        // Restoring per-app choices never turns the feature itself on.
+        assertThat(repo.isHideLockedNotificationsEnabled()).isFalse()
+    }
 }

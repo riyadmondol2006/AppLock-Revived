@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import dev.riyadm.applock.core.utils.SecurityUtils
+import dev.riyadm.applock.features.notifications.AppHideMode
+import dev.riyadm.applock.features.notifications.HideNotificationsPolicy
 
 /**
  * Repository for managing application preferences and settings.
@@ -229,6 +231,19 @@ class PreferencesRepository(context: Context) {
 
     fun setHideLockedNotificationsMute(mute: Boolean) =
         settingsPrefs.edit { putBoolean(KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE, mute) }
+
+    /** Per-app overrides of the hiding mode, encoded by [HideNotificationsPolicy.encodeAppModes]. */
+    fun getHideNotificationsAppModes(): Map<String, AppHideMode> =
+        HideNotificationsPolicy.decodeAppModes(settingsPrefs.getString(KEY_HIDE_NOTIFICATIONS_APP_MODES, null))
+
+    fun setHideNotificationsAppModes(modes: Map<String, AppHideMode>) {
+        val encoded = HideNotificationsPolicy.encodeAppModes(modes)
+        settingsPrefs.edit {
+            if (encoded.isEmpty()) remove(KEY_HIDE_NOTIFICATIONS_APP_MODES)
+            else putString(KEY_HIDE_NOTIFICATIONS_APP_MODES, encoded)
+        }
+    }
+
     // System components: locked on their own, without being picked in the app list
     fun isLockSystemPickersEnabled(): Boolean = settingsPrefs.getBoolean(KEY_LOCK_SYSTEM_PICKERS, false)
     fun setLockSystemPickersEnabled(enabled: Boolean) =
@@ -339,6 +354,11 @@ class PreferencesRepository(context: Context) {
                         ?.takeIf { it in setOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK) }
                         ?.let { putString(key, it) }
 
+                    // Re-encoded so only valid entries are stored.
+                    KEY_HIDE_NOTIFICATIONS_APP_MODES -> (value as? String)
+                        ?.let { HideNotificationsPolicy.encodeAppModes(HideNotificationsPolicy.decodeAppModes(it)) }
+                        ?.let { putString(key, it) }
+
                     KEY_BACKEND_IMPLEMENTATION -> (value as? String)
                         ?.takeIf { name -> BackendImplementation.entries.any { it.name == name } }
                         ?.let { putString(key, it) }
@@ -386,6 +406,7 @@ class PreferencesRepository(context: Context) {
         private const val KEY_UNLOCK_LOG = "unlock_log_enabled"
         private const val KEY_HIDE_LOCKED_NOTIFICATIONS = "hide_locked_notifications"
         private const val KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE = "hide_locked_notifications_mute"
+        private const val KEY_HIDE_NOTIFICATIONS_APP_MODES = "hide_notifications_app_modes"
 
         /** Keys also read directly by [dev.riyadm.applock.services.LockConfig]. */
         internal const val KEY_LOCK_SYSTEM_PICKERS = "lock_system_pickers"
@@ -418,7 +439,7 @@ class PreferencesRepository(context: Context) {
             KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_BIOMETRIC_AUTO_PROMPT,
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_MAX_FAILED_ATTEMPTS,
             KEY_LOCKOUT_DURATION, KEY_UPDATE_CHECK,
-            KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE,
+            KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE, KEY_HIDE_NOTIFICATIONS_APP_MODES,
             KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS
         )
 

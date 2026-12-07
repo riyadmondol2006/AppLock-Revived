@@ -44,6 +44,7 @@ import dev.riyadm.applock.features.setpassword.ui.SetPasswordScreen
 import dev.riyadm.applock.features.settings.ui.SettingsCategory
 import dev.riyadm.applock.features.settings.ui.SettingsCategoryScreen
 import dev.riyadm.applock.features.settings.ui.SettingsScreen
+import dev.riyadm.applock.features.settings.ui.HideNotificationsAppsScreen
 import dev.riyadm.applock.features.settings.ui.TrustedNetworksScreen
 import dev.riyadm.applock.features.triggerexclusions.ui.TriggerExclusionsScreen
 import dev.riyadm.applock.ui.components.SecureWindowEffect
@@ -133,6 +134,10 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
 
         composable(Screen.IntruderPhotos.route) {
             IntruderPhotosScreen(navController)
+        }
+
+        composable(Screen.HideNotificationsApps.route) {
+            HideNotificationsAppsScreen(navController)
         }
     }
 }

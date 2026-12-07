@@ -5,25 +5,34 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.core.utils.openAppInfoSettings
+import dev.riyadm.applock.features.notifications.HiddenNotificationPlaceholder
 import dev.riyadm.applock.features.notifications.LockedAppNotificationListener
 import dev.riyadm.applock.ui.components.ExpressivePermissionDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Opt-in "hide notifications of locked apps". The notification access permission is only ever
@@ -31,7 +40,7 @@ import dev.riyadm.applock.ui.components.ExpressivePermissionDialog
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HideNotificationsSection() {
+fun HideNotificationsSection(onOpenPerApp: () -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { context.appLockRepository() }
     val haptics = rememberSettingsHaptics()
@@ -43,6 +52,9 @@ fun HideNotificationsSection() {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
     var showExplanation by rememberSaveable { mutableStateOf(false) }
+    var showPopupsHelp by rememberSaveable { mutableStateOf(false) }
+    var customCount by remember { mutableIntStateOf(0) }
+    var popupApps by remember { mutableStateOf<List<LockedAppEntry>?>(null) }
     // The user asked to turn the feature on and went to grant access in the system settings.
     var waitingForAccess by rememberSaveable { mutableStateOf(false) }
 
@@ -65,6 +77,8 @@ fun HideNotificationsSection() {
         hasAccess = LockedAppNotificationListener.hasAccess(context)
         ownNotificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
         enabled = repository.isHideLockedNotificationsEnabled()
+        val lockedNow = repository.getLockedApps()
+        customCount = repository.getHideNotificationsAppModes().keys.count { it in lockedNow }
         if (waitingForAccess) {
             waitingForAccess = false
             if (hasAccess) turnOn() else haptics.reject()
@@ -95,6 +109,13 @@ fun HideNotificationsSection() {
         )
     }
 
+    if (showPopupsHelp) {
+        LaunchedEffect(Unit) {
+            popupApps = withContext(Dispatchers.IO) { loadLockedAppEntries(context, repository) }
+        }
+        StopPopupsDialog(apps = popupApps, onDismiss = { showPopupsHelp = false })
+    }
+
     val active = enabled && hasAccess
     val needsAccess = enabled && !hasAccess
     val modeOptions = listOf(
@@ -104,7 +125,7 @@ fun HideNotificationsSection() {
 
     SettingsGroup(
         title = stringResource(R.string.hide_notifications_section_title),
-        footer = stringResource(R.string.hide_notifications_footer)
+        footer = stringResource(R.string.hide_notifications_v2_footer)
     ) {
         item { shapes ->
             SwitchSettingItem(
@@ -142,7 +163,46 @@ fun HideNotificationsSection() {
                 onSelect = {
                     repository.setHideLockedNotificationsMute(it)
                     mute = it
-                    if (it) LockedAppNotificationListener.onDisabled(context)
+                    LockedAppNotificationListener.onModesChanged(context)
+                },
+                enabled = active,
+                accent = SettingsAccent.Tertiary
+            )
+        }
+        item { shapes ->
+            ActionSettingItem(
+                shapes = shapes,
+                icon = Icons.Rounded.Tune,
+                title = stringResource(R.string.hide_notifications_v2_per_app_title),
+                summary = if (customCount > 0) pluralStringResource(
+                    R.plurals.hide_notifications_v2_per_app_desc_count, customCount, customCount
+                ) else stringResource(R.string.hide_notifications_v2_per_app_desc),
+                onClick = onOpenPerApp,
+                enabled = active,
+                accent = SettingsAccent.Tertiary
+            )
+        }
+        item { shapes ->
+            ActionSettingItem(
+                shapes = shapes,
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.hide_notifications_v2_sound_title),
+                summary = stringResource(R.string.hide_notifications_v2_sound_desc),
+                onClick = { openAlertingChannelSettings(context) },
+                enabled = active && ownNotificationsOn,
+                external = true,
+                accent = SettingsAccent.Tertiary
+            )
+        }
+        item { shapes ->
+            ActionSettingItem(
+                shapes = shapes,
+                icon = Icons.Rounded.PictureInPictureAlt,
+                title = stringResource(R.string.hide_notifications_v2_popups_title),
+                summary = stringResource(R.string.hide_notifications_v2_popups_desc),
+                onClick = {
+                    popupApps = null
+                    showPopupsHelp = true
                 },
                 enabled = active,
                 accent = SettingsAccent.Tertiary
@@ -159,4 +219,13 @@ private fun openNotificationAccessSettings(context: Context): Boolean = try {
     true
 } catch (_: ActivityNotFoundException) {
     false
+}
+
+/** The system settings of the alerting placeholder channel, where its sound is chosen. */
+private fun openAlertingChannelSettings(context: Context) {
+    try {
+        context.startActivity(HiddenNotificationPlaceholder.alertingChannelSettingsIntent(context))
+    } catch (_: ActivityNotFoundException) {
+        openAppNotificationSettings(context, context.packageName)
+    }
 }

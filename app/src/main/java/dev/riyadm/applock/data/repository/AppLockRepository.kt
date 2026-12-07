@@ -6,6 +6,7 @@ import dev.riyadm.applock.core.tile.ProfileTileService
 import dev.riyadm.applock.core.update.UpdateCheckJobService
 import dev.riyadm.applock.data.manager.BackendServiceManager
 import dev.riyadm.applock.features.intruder.capture.IntruderCapture
+import dev.riyadm.applock.features.notifications.AppHideMode
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.services.RelockRules
 
@@ -148,6 +149,15 @@ class AppLockRepository(private val context: Context) {
 
     fun setHideLockedNotificationsMute(mute: Boolean) =
         preferencesRepository.setHideLockedNotificationsMute(mute)
+
+    fun getHideNotificationsAppModes(): Map<String, AppHideMode> =
+        preferencesRepository.getHideNotificationsAppModes()
+
+    fun setHideNotificationsAppMode(packageName: String, mode: AppHideMode) {
+        val modes = getHideNotificationsAppModes().toMutableMap()
+        if (mode == AppHideMode.DEFAULT) modes.remove(packageName) else modes[packageName] = mode
+        preferencesRepository.setHideNotificationsAppModes(modes)
+    }
 
     // Lock screen behaviour
     fun isScrambleKeypadEnabled(): Boolean = preferencesRepository.isScrambleKeypadEnabled()
