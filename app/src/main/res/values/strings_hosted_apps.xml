@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Gemini inside the Google app (shown when the separate Gemini app isn't installed) -->
+    <!-- Name on the lock screen, in notifications and in the unlock history -->
+    <string name="hosted_gemini_label">Gemini</string>
+    <!-- Name in the app list -->
+    <string name="hosted_gemini_list_label">Gemini (in the Google app)</string>
+    <!-- Second line of the app list row; %1$s is the Google app's name -->
+    <string name="hosted_gemini_supporting">Part of %1$s · locks only Gemini</string>
+
+    <!-- Search: system apps hidden by the "Show system apps" option -->
+    <plurals name="applist_hidden_system_matches">
+        <item quantity="one">%d system app matches</item>
+        <item quantity="other">%d system apps match</item>
+    </plurals>
+    <string name="applist_hidden_system_matches_desc">Hidden because “Show system apps” is off</string>
+    <string name="applist_hidden_system_matches_action">Show them</string>
+
+    <!-- Apps that are listed but can't be locked -->
+    <string name="applist_lock_blocked_self">App Lock can\'t lock itself</string>
+    <string name="applist_lock_blocked_system_ui">Can\'t be locked: it\'s the status bar and navigation</string>
+    <string name="applist_lock_blocked_launcher">Can\'t be locked: it\'s a home screen app</string>
+    <string name="applist_lock_blocked_permission_controller">Can\'t be locked: it shows permission prompts</string>
+    <string name="applist_lock_blocked_keyboard">Can\'t be locked: keyboards are used inside every app</string>
+    <string name="applist_lock_blocked_google_app">Can\'t be locked: it runs the home search bar and feed. Lock Gemini instead</string>
+    <string name="applist_lock_blocked_core_system">Can\'t be locked: core system component</string>
+</resources>

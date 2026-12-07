@@ -16,6 +16,7 @@ import android.util.Log
 import android.view.Display
 import android.view.IWindowManager
 import dev.riyadm.applock.core.broadcast.DeviceUnlockReceiver
+import dev.riyadm.applock.core.systemlock.HostedApps
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.data.repository.BackendImplementation
 import androidx.core.content.ContextCompat
@@ -138,7 +139,10 @@ class ShizukuActivityManager(
             if (!task.isRunning || !task.isVisible) continue
             val activity = task.topActivity ?: continue
             if (top == null) top = activity
-            if (activity.packageName !in packages) packages.add(activity.packageName)
+            // Hosted apps (Gemini inside the Google app) are reported as the locked entry.
+            val pkg = HostedApps.lockTargetFor(activity.packageName, activity.className, config::isLocked)
+                ?: activity.packageName
+            if (pkg !in packages) packages.add(pkg)
         }
         val focused = top ?: return
         if (focused.packageName == context.packageName) return

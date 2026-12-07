@@ -13,6 +13,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.systemlock.HostedApps
+import dev.riyadm.applock.core.systemlock.SelfUpdateGrace
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
@@ -200,7 +202,9 @@ class ShizukuAppLockService : Service() {
     }
 
     private fun onVisibleTasks(top: ComponentName, visiblePackages: List<String>, timeMillis: Long) {
-        val packageName = top.packageName
+        // A Google app task showing Gemini stands for the locked Gemini entry.
+        val packageName = HostedApps.lockTargetFor(top.packageName, top.className, config::isLocked)
+            ?: top.packageName
         val previous = previousForegroundPackage
         previousForegroundPackage = packageName
 
@@ -231,6 +235,7 @@ class ShizukuAppLockService : Service() {
     private fun checkAndLockApp(packageName: String, triggeringPackage: String, currentTime: Long): Boolean {
         if (!config.isLocked(packageName)) return false
         if (AppLockManager.allowHostedPicker(packageName)) return false
+        if (SelfUpdateGrace.allowInstaller(this, packageName)) return false
         if (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth) return false
         if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return false
         if (AppLockManager.isWithinUnlockDuration(

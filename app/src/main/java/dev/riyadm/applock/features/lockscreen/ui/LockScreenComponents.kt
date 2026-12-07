@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
@@ -93,6 +94,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.graphics.shapes.Morph
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.systemlock.HostedApps
 import dev.riyadm.applock.core.systemlock.systemComponentLabel
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
@@ -470,7 +472,7 @@ private fun LockHero(
     ) {
         AppIconBadge(
             packageName = spec.packageName.takeIf { spec.fallbackIcon == null },
-            fallbackIcon = spec.fallbackIcon ?: Icons.Rounded.Lock,
+            fallbackIcon = spec.fallbackIcon ?: hostedFallbackIcon(spec.packageName) ?: Icons.Rounded.Lock,
             size = if (compact) 72.dp else 104.dp,
             contentDescription = stringResource(R.string.lock_app_icon_cd, spec.title)
         )
@@ -704,6 +706,10 @@ internal fun buildBiometricPromptInfo(
 internal fun homeIntent(): Intent = Intent(Intent.ACTION_MAIN)
     .addCategory(Intent.CATEGORY_HOME)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Icon for a hosted pseudo package (Gemini in the Google app), which has no app icon of its own. */
+private fun hostedFallbackIcon(packageName: String): ImageVector? =
+    if (HostedApps.isHostedKey(packageName)) Icons.Rounded.AutoAwesome else null
 
 internal fun Context.loadAppLabel(packageName: String): String = try {
     systemComponentLabel(packageName)

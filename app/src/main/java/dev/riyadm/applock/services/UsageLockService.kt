@@ -21,6 +21,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.systemlock.HostedApps
+import dev.riyadm.applock.core.systemlock.SelfUpdateGrace
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
@@ -67,6 +69,13 @@ class UsageLockService : Service() {
     private var previousForegroundPackage = ""
     private val usageEvent = UsageEvents.Event()
 
+    /**
+     * Poll thread only: the locked entry each host app's last resumed activity stands for (Gemini
+     * in the Google app), so the Google app's later events (interactions carry no class) still
+     * count as Gemini. Cleared when any other app resumes.
+     */
+    private val hostedTargets = HashMap<String, String>()
+
     @Volatile
     private var keyboardPackages: Set<String> = emptySet()
     private var receiverRegistered = false
@@ -80,6 +89,7 @@ class UsageLockService : Service() {
                     LogUtils.d(TAG, "Screen off detected in Usage Stats backend. Resetting AppLock state.")
                     AppLockManager.onScreenOff()
                     previousForegroundPackage = ""
+                    hostedTargets.clear()
                     refreshPolling()
                 }
 
@@ -323,23 +333,42 @@ class UsageLockService : Service() {
 
             if (event.className == AppLockConstants.LAUNCHER_ACTIVITY_CLASS && event.timeStamp != recentTime) {
                 recentPackage = null
+                hostedTargets.clear()
                 AppLockManager.clearTemporarilyUnlockedApp()
                 continue
             }
 
+            val eventPackage = effectivePackage(event)
             if (recentTime == event.timeStamp && recentPackage != null && config.isLocked(recentPackage)) {
                 continue
             }
 
             recentTime = event.timeStamp
-            recentPackage = event.packageName
+            recentPackage = eventPackage
         }
         return recentPackage
+    }
+
+    /** [event]'s package, or the hosted app (Gemini) its host's activity stands for. */
+    private fun effectivePackage(event: UsageEvents.Event): String {
+        val pkg = event.packageName
+        if (!HostedApps.isHostPackage(pkg)) {
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && hostedTargets.isNotEmpty()) {
+                hostedTargets.clear()
+            }
+            return pkg
+        }
+        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+            val target = HostedApps.lockTargetFor(pkg, event.className, config::isLocked)
+            if (target != null) hostedTargets[pkg] = target else hostedTargets.remove(pkg)
+        }
+        return hostedTargets[pkg] ?: pkg
     }
 
     private fun checkAndLockApp(packageName: String, triggeringPackage: String, currentTime: Long) {
         if (!config.isLocked(packageName)) return
         if (AppLockManager.allowHostedPicker(packageName)) return
+        if (SelfUpdateGrace.allowInstaller(this, packageName)) return
         if (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth) return
 
         if (AppLockManager.isWithinUnlockDuration(

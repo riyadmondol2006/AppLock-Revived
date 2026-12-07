@@ -122,6 +122,7 @@ import dev.riyadm.applock.core.utils.openAccessibilitySettings
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.data.repository.SecurityLevel
 import dev.riyadm.applock.features.applist.domain.InstalledApp
+import dev.riyadm.applock.features.applist.domain.LockBlockReason
 import dev.riyadm.applock.features.lockscreen.ui.canUseBiometrics
 import dev.riyadm.applock.features.profiles.ui.ProfileSelector
 import dev.riyadm.applock.features.profiles.ui.displayName
@@ -153,6 +154,7 @@ fun MainScreen(
 
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val searchResults by mainViewModel.searchResults.collectAsStateWithLifecycle()
+    val lockBlocks by mainViewModel.lockBlocks.collectAsStateWithLifecycle()
     val lockedPackages by mainViewModel.lockedPackages.collectAsStateWithLifecycle()
     val textFieldState = rememberTextFieldState()
     val searchBarState = rememberSearchBarState()
@@ -381,9 +383,11 @@ fun MainScreen(
                             ) {
                                 SearchResults(
                                     query = textFieldState.text.toString(),
-                                    results = searchResults,
+                                    search = searchResults,
                                     lockedPackages = lockedPackages,
-                                    onToggle = onToggleLock
+                                    lockBlocks = lockBlocks,
+                                    onToggle = onToggleLock,
+                                    onShowSystemApps = { mainViewModel.setShowSystemApps(true) }
                                 )
                             }
                         },
@@ -427,6 +431,7 @@ fun MainScreen(
                             onToggle = onToggleLock,
                             onSelect = onSelect,
                             onStartSelection = onStartSelection,
+                            lockBlocks = lockBlocks,
                             securityLevels = securityLevels,
                             onTune = onTune
                         )
@@ -443,7 +448,8 @@ fun MainScreen(
                             selectionMode = selectionMode,
                             onToggle = onToggleLock,
                             onSelect = onSelect,
-                            onStartSelection = onStartSelection
+                            onStartSelection = onStartSelection,
+                            lockBlocks = lockBlocks
                         )
                     }
                 }
@@ -509,6 +515,7 @@ private fun LazyListScope.appSection(
     onToggle: (InstalledApp, Boolean) -> Unit,
     onSelect: (String, Boolean) -> Unit,
     onStartSelection: (InstalledApp) -> Unit,
+    lockBlocks: Map<String, LockBlockReason> = emptyMap(),
     securityLevels: Map<String, SecurityLevel> = emptyMap(),
     onTune: ((InstalledApp) -> Unit)? = null,
 ) {
@@ -527,6 +534,7 @@ private fun LazyListScope.appSection(
             selected = app.packageName in selection,
             onSelectedChange = { onSelect(app.packageName, it) },
             onLongClick = { onStartSelection(app) },
+            disabledReason = lockBlockReasonText(lockBlocks[app.packageName]),
             trailingAction = if (onTune != null) {
                 {
                     PolicyTuneButton(
@@ -831,12 +839,15 @@ private fun EmptyListState(filter: AppFilter, modifier: Modifier = Modifier) {
 @Composable
 private fun SearchResults(
     query: String,
-    results: List<InstalledApp>,
+    search: SearchUiState,
     lockedPackages: Set<String>,
+    lockBlocks: Map<String, LockBlockReason>,
     onToggle: (InstalledApp, Boolean) -> Unit,
+    onShowSystemApps: () -> Unit,
 ) {
     if (query.isBlank()) return
-    if (results.isEmpty()) {
+    val results = search.results
+    if (results.isEmpty() && search.hiddenSystemMatches == 0) {
         ExpressiveEmptyState(
             icon = Icons.Rounded.SearchOff,
             title = stringResource(R.string.applist_empty_search_title, query.trim()),
@@ -850,6 +861,18 @@ private fun SearchResults(
             .imePadding(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
     ) {
+        if (search.hiddenSystemMatches > 0) {
+            item(key = "hidden_system_apps", contentType = "hint") {
+                HiddenSystemAppsHint(
+                    count = search.hiddenSystemMatches,
+                    onShow = onShowSystemApps,
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp)
+                )
+            }
+        }
         itemsIndexed(
             results,
             key = { _, app -> app.packageName },
@@ -861,6 +884,7 @@ private fun SearchResults(
                 onCheckedChange = { onToggle(app, it) },
                 index = index,
                 count = results.size,
+                disabledReason = lockBlockReasonText(lockBlocks[app.packageName]),
                 modifier = Modifier
                     .animateItem()
                     .padding(horizontal = 16.dp)

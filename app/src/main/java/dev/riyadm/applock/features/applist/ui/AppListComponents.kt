@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.systemlock.HostedApps
 import dev.riyadm.applock.features.applist.domain.InstalledApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,15 +113,26 @@ fun AppSwitchListItem(
     onSelectedChange: (Boolean) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null,
+    disabledReason: String? = null,
 ) {
     val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val colors = appListItemColors()
+    // An app that can't be locked stays switchable only to unlock it (locked by an older version).
+    @Suppress("NAME_SHADOWING")
+    val enabled = enabled && (disabledReason == null || checked)
+    val context = LocalContext.current
     val supporting: @Composable () -> Unit = {
         Text(
-            text = if (app.isSystem) {
-                stringResource(R.string.applist_system_supporting, app.packageName)
-            } else app.packageName,
-            maxLines = 1,
+            text = when {
+                disabledReason != null -> disabledReason
+                HostedApps.isHostedKey(app.packageName) -> stringResource(
+                    R.string.hosted_gemini_supporting,
+                    remember(app) { AppIconCache.getLabel(context, app.applicationInfo) }
+                )
+                app.isSystem -> stringResource(R.string.applist_system_supporting, app.packageName)
+                else -> app.packageName
+            },
+            maxLines = if (disabledReason != null) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
