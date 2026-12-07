@@ -26,6 +26,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.broadcast.DeviceAdmin
+import dev.riyadm.applock.core.systemlock.HostedApps
+import dev.riyadm.applock.core.systemlock.InstallerFlows
+import dev.riyadm.applock.core.systemlock.SelfUpdateGrace
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
@@ -66,6 +69,26 @@ class AppLockAccessibilityService : AccessibilityService() {
     private var receiversRegistered = false
     private var observerRegistered = false
 
+    /**
+     * Hosted apps (Gemini inside the Google app): the locked entry the host's current activity
+     * stands for, keyed by host package. Set from the activity class of the host's window events.
+     */
+    private val hostedActivityTargets = mutableMapOf<String, String>()
+
+    /** A Gemini overlay (assist gesture) the host drew over another app, if one is believed on screen. */
+    private var hostedOverlay: HostedOverlay? = null
+    private val hostActivityClassCache = HashMap<String, Boolean>()
+
+    /** Last Package installer activity on screen; tells an update dialog from an uninstall one. */
+    private var lastInstallerActivity: String? = null
+
+    /**
+     * [reported]: the window is listed in [getWindows], so its presence can be checked. Voice
+     * interaction windows are not listed; such an overlay is assumed present until the user
+     * switches apps, closes the lock screen or the screen turns off.
+     */
+    private class HostedOverlay(val host: String, val target: String, val windowId: Int, val reported: Boolean)
+
     /** Spots the quick settings tiles / connectivity panel for "lock system components". */
     private val quickSettingsProbe by lazy { QuickSettingsProbe(this) }
     private var quickSettingsScanPending = false
@@ -87,15 +110,14 @@ class AppLockAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "AppLockAccessibility"
         private const val SETTINGS_PACKAGE = "com.android.settings"
-        private val PACKAGE_INSTALLER_PACKAGES = setOf(
-            "com.google.android.packageinstaller",
-            "com.android.packageinstaller"
-        )
+        private val PACKAGE_INSTALLER_PACKAGES = InstallerFlows.PACKAGES
+        private const val HOST_ACTIVITY_CACHE_LIMIT = 256
         private const val WINDOW_SCAN_DELAY_MS = 150L
         private const val EXIT_SUPPRESSION_MS = 1_000L
         private const val EXIT_VERIFY_DELAY_MS = 1_200L
         private const val LAUNCHER_CACHE_MS = 60_000L
         private const val QUICK_SETTINGS_SCAN_DELAY_MS = 120L
+        private const val MAX_PARENT_WALK = 40
 
         @Volatile
         var isServiceRunning = false
@@ -143,6 +165,7 @@ class AppLockAccessibilityService : AccessibilityService() {
                         LogUtils.d(TAG, "Screen off detected. Resetting AppLock state.")
                         AppLockManager.onScreenOff()
                         exitedPackages.clear()
+                        clearHostedState()
                     }
 
                     Intent.ACTION_USER_PRESENT -> {
@@ -237,6 +260,10 @@ class AppLockAccessibilityService : AccessibilityService() {
     private fun handleAccessibilityEvent(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString() ?: return
 
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            trackInstallerFlow(event, packageName)
+        }
+
         if ((packageName == SETTINGS_PACKAGE || packageName in PACKAGE_INSTALLER_PACKAGES) &&
             config.antiUninstallEnabled
         ) {
@@ -284,9 +311,15 @@ class AppLockAccessibilityService : AccessibilityService() {
                 exitedPackages.clear()
                 exitSuppressedUntil = 0L
             }
+            // Home reached: the host's Gemini screen is gone; its later windows (Discover) aren't Gemini.
+            hostedActivityTargets.clear()
         }
         if (packageName == this.packageName) return
         if (handleDeviceLocked()) return
+        if (HostedApps.isHostPackage(packageName)) {
+            onHostWindowStateChanged(event, packageName)
+            return
+        }
         if (isIgnoredPackage(packageName)) return
 
         val className = event.className?.toString().orEmpty()
@@ -309,9 +342,15 @@ class AppLockAccessibilityService : AccessibilityService() {
      * Content changes are by far the most frequent event, so everything that ends here for an
      * app that isn't locked, or is unlocked, only reads memory: no binder calls, no copies.
      */
-    private fun onWindowContentChanged(event: AccessibilityEvent, packageName: String) {
-        if (isLauncherPaneChange(event) && packageName in launcherPackages()) {
+    private fun onWindowContentChanged(event: AccessibilityEvent, eventPackage: String) {
+        if (isLauncherPaneChange(event) && eventPackage in launcherPackages()) {
             scheduleWindowScan()
+        }
+        // The Google app is never locked itself, but its Gemini screens stand for Gemini.
+        val packageName = if (HostedApps.isHostPackage(eventPackage)) {
+            hostedTargetFor(eventPackage) ?: return
+        } else {
+            eventPackage
         }
         if (!config.isLocked(packageName)) return
         if (packageName == this.packageName || isIgnoredPackage(packageName)) return
@@ -348,6 +387,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         lastForegroundPackage = packageName
         if (previous != packageName) triggeringPackage = previous
 
+        // Switching apps closes an assist overlay that the window list can't show us.
+        hostedOverlay?.let {
+            if (!it.reported && previous != packageName && packageName != it.target) hostedOverlay = null
+        }
+
         if (packageName in exitedPackages && SystemClock.uptimeMillis() >= exitSuppressedUntil) {
             exitedPackages.remove(packageName)
         }
@@ -370,11 +414,11 @@ class AppLockAccessibilityService : AccessibilityService() {
                 // user left the app below.
                 if (packageName !in triggerExcluded && !isTransientWindow(packageName)) {
                     RelockRules.sessionsToEnd(unlocked, snapshot.appPackages, ::isTransientWindow)
-                        .filter { !isQuickSettingsOnScreen(it, snapshot) }
+                        .filter { !isFloatingGuardOnScreen(it, snapshot) }
                         .forEach(AppLockManager::revokeTemporaryUnlock)
                 }
                 if (overlay != null && overlay != packageName && overlay !in snapshot.appPackages &&
-                    !isQuickSettingsOnScreen(overlay, snapshot)
+                    !isFloatingGuardOnScreen(overlay, snapshot)
                 ) {
                     dismissOverlay()
                 }
@@ -392,6 +436,7 @@ class AppLockAccessibilityService : AccessibilityService() {
     private fun maybeLock(packageName: String): Boolean {
         if (!config.isLocked(packageName)) return false
         if (AppLockManager.allowHostedPicker(packageName)) return false
+        if (SelfUpdateGrace.allowInstaller(this, packageName)) return false
         if (AppLockManager.isBiometricAuthInProgress()) return false
         if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return false
         // Back on screen within its relock window (or the post-unlock grace): resume the session.
@@ -458,6 +503,9 @@ class AppLockAccessibilityService : AccessibilityService() {
                 if (overlayPackage == packageName) overlayPackage = null
                 exitedPackages.add(packageName)
                 exitSuppressedUntil = SystemClock.uptimeMillis() + EXIT_SUPPRESSION_MS
+                // Going home closes the Gemini overlay / screen this lock was raised for.
+                if (hostedOverlay?.target == packageName) hostedOverlay = null
+                hostedActivityTargets.values.removeAll { it == packageName }
                 if (packageName == SystemComponents.QUICK_SETTINGS_KEY) {
                     leaveQuickSettings()
                 } else {
@@ -483,7 +531,12 @@ class AppLockAccessibilityService : AccessibilityService() {
                 return
             }
             val activePackage = rootInActiveWindow?.packageName?.toString()
-            if (activePackage == packageName) {
+            val activeTarget = if (HostedApps.isHostPackage(activePackage)) {
+                activePackage?.let(::hostedTargetFor)
+            } else {
+                activePackage
+            }
+            if (activeTarget == packageName) {
                 exitedPackages.remove(packageName)
                 maybeLock(packageName)
             }
@@ -506,9 +559,129 @@ class AppLockAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun isQuickSettingsOnScreen(packageName: String, snapshot: WindowSnapshot): Boolean =
-        packageName == SystemComponents.QUICK_SETTINGS_KEY &&
+    /**
+     * Guards that live in floating windows rather than app windows: the quick settings tiles and a
+     * Gemini overlay drawn over another app. They stay "on screen" while that window is.
+     */
+    private fun isFloatingGuardOnScreen(packageName: String, snapshot: WindowSnapshot): Boolean =
+        (packageName == SystemComponents.QUICK_SETTINGS_KEY || packageName == hostedOverlay?.target) &&
                 packageName in snapshot.floatingPackages
+
+    // --- Hosted apps (Gemini inside the Google app) -------------------------------------------
+
+    /** The locked entry a window of [host] currently stands for (overlay first, then its activity). */
+    private fun hostedTargetFor(host: String): String? =
+        hostedOverlay?.takeIf { it.host == host }?.target ?: hostedActivityTargets[host]
+
+    private fun clearHostedState() {
+        hostedActivityTargets.clear()
+        hostedOverlay = null
+    }
+
+    /**
+     * A window of a host app (the Google app) changed. Ordinary host screens are ignored as
+     * before; Gemini screens are handled as the locked Gemini entry: full-screen Gemini as an
+     * app in the foreground, the Gemini overlay as a floating window over the current app.
+     */
+    private fun onHostWindowStateChanged(event: AccessibilityEvent, host: String) {
+        val className = event.className?.toString()
+        val windowType = windowTypeOf(event.windowId)
+        val classTarget = HostedApps.lockTargetFor(host, className, config::isLocked)
+        val isActivity = isHostActivity(host, className)
+
+        if (windowType == AccessibilityWindowInfo.TYPE_APPLICATION || (windowType == null && isActivity)) {
+            if (isActivity) {
+                // The host navigated: its new screen decides what it stands for.
+                if (classTarget != null) hostedActivityTargets[host] = classTarget else hostedActivityTargets.remove(host)
+            } else if (classTarget != null) {
+                hostedActivityTargets[host] = classTarget
+            }
+            // A dialog or pane inside the current host screen keeps that screen's target.
+            val target = hostedActivityTargets[host] ?: return
+            onForegroundChanged(target)
+            return
+        }
+        // Keyboards, the split-screen divider and other overlays never stand for Gemini.
+        if (windowType != null && windowType != AccessibilityWindowInfo.TYPE_SYSTEM) return
+
+        // Windows the system doesn't list are voice interaction (assistant) windows; only trust
+        // them as the Gemini overlay when the host is the assistant.
+        val reported = windowType != null
+        val target = classTarget
+            ?: HostedApps.geminiTarget(config::isLocked)
+                ?.takeIf { (reported || isAssistant(host)) && looksLikeGeminiWindow(event) }
+            ?: return
+        LogUtils.d(TAG, "Gemini overlay detected ($className), treating as $target")
+        hostedOverlay = HostedOverlay(host, target, event.windowId, reported)
+        if (target !in exitedPackages) maybeLock(target)
+    }
+
+    /**
+     * Whether [host] is the device assistant (voice interaction service). Unknown (the setting
+     * can't be read on this build) counts as yes, as the Gemini text check still has to match.
+     */
+    private fun isAssistant(host: String): Boolean {
+        val values = listOf("voice_interaction_service", "assistant").map { key ->
+            try {
+                Settings.Secure.getString(contentResolver, key)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (values.all { it.isNullOrEmpty() }) return true
+        return values.any { it?.startsWith("$host/") == true }
+    }
+
+    /** Whether a non-activity host window (the assist overlay) shows Gemini. Best effort. */
+    private fun looksLikeGeminiWindow(event: AccessibilityEvent): Boolean {
+        val texts = event.text + event.contentDescription
+        if (HostedApps.mentionsGemini(texts)) return true
+        return try {
+            val window = windows.firstOrNull { it.id == event.windowId }
+            if (HostedApps.mentionsGemini(listOf(window?.title))) return true
+            var root = window?.root ?: event.source
+            var depth = 0
+            while (root != null && depth < MAX_PARENT_WALK) {
+                root = root.parent ?: break
+                depth++
+            }
+            root?.findAccessibilityNodeInfosByText(HostedApps.GEMINI_TEXT_MARKER)?.isNotEmpty() == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Whether [className] is one of [host]'s activities (as opposed to a dialog or view class). */
+    private fun isHostActivity(host: String, className: String?): Boolean {
+        if (className.isNullOrEmpty() || className.startsWith("android.")) return false
+        val key = "$host/$className"
+        hostActivityClassCache[key]?.let { return it }
+        val isActivity = try {
+            packageManager.getActivityInfo(ComponentName(host, className), PackageManager.MATCH_DISABLED_COMPONENTS)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (hostActivityClassCache.size >= HOST_ACTIVITY_CACHE_LIMIT) hostActivityClassCache.clear()
+        hostActivityClassCache[key] = isActivity
+        return isActivity
+    }
+
+    /** Remembers which installer flow (install / update vs. uninstall) is on screen. */
+    private fun trackInstallerFlow(event: AccessibilityEvent, packageName: String) {
+        when {
+            InstallerFlows.isInstallerPackage(packageName) -> {
+                val className = event.className?.toString()
+                if (InstallerFlows.isInstallerActivity(className)) lastInstallerActivity = className
+            }
+
+            packageName == this.packageName ||
+                    packageName == SystemComponents.SYSTEMUI_PACKAGE ||
+                    packageName in keyboardPackages -> Unit
+
+            else -> lastInstallerActivity = null
+        }
+    }
 
     private fun dismissOverlay() {
         if (overlayPackage == null) return
@@ -627,6 +800,8 @@ class AppLockAccessibilityService : AccessibilityService() {
             val floating = mutableSetOf<String>()
             var complete = true
             var sawApplication = false
+            val overlay = hostedOverlay
+            var sawOverlayWindow = false
             val windowList = windows
             for (window in windowList) {
                 when (window.type) {
@@ -642,7 +817,26 @@ class AppLockAccessibilityService : AccessibilityService() {
 
                     AccessibilityWindowInfo.TYPE_SYSTEM -> {
                         window.root?.packageName?.toString()?.let(floating::add)
+                        if (overlay != null && overlay.reported && window.id == overlay.windowId) {
+                            sawOverlayWindow = true
+                            floating.add(overlay.target)
+                        }
                     }
+                }
+            }
+            // A host window showing Gemini counts as Gemini being on screen.
+            if (hostedActivityTargets.isNotEmpty()) {
+                if (complete && sawApplication) {
+                    hostedActivityTargets.keys.retainAll(appPackages.toSet())
+                }
+                for (host in appPackages.filter(HostedApps::isHostPackage)) {
+                    hostedActivityTargets[host]?.let { if (it !in appPackages) appPackages.add(it) }
+                }
+            }
+            if (overlay != null) {
+                when {
+                    !overlay.reported -> floating.add(overlay.target)
+                    !sawOverlayWindow -> hostedOverlay = null
                 }
             }
             if (config.isSystemComponentLocked(SystemComponents.QUICK_SETTINGS_KEY)) {
@@ -717,8 +911,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         val className = event.className?.toString() ?: return false
         val isSettingsPage = packageName == SETTINGS_PACKAGE &&
                 (className in ACCESSIBILITY_SETTINGS_CLASSES || className == "com.android.settings.SubSettings")
+        // The installer's update dialog for App Lock names it just like the uninstall one; only
+        // let it through when a known install / update activity opened it.
         val isInstallerDialog = packageName in PACKAGE_INSTALLER_PACKAGES &&
-                className == "android.app.AlertDialog"
+                className == "android.app.AlertDialog" &&
+                InstallerFlows.isUninstallDialog(lastInstallerActivity)
         return (isSettingsPage || isInstallerDialog) && mentionsThisApp(event)
     }
 

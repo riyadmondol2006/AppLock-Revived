@@ -15,7 +15,9 @@ import dev.riyadm.applock.data.repository.LockProfile
 import dev.riyadm.applock.data.repository.LockProfilesState
 import dev.riyadm.applock.data.repository.SecurityLevel
 import dev.riyadm.applock.features.applist.domain.AppSearchManager
+import dev.riyadm.applock.features.applist.domain.HostedAppEntries
 import dev.riyadm.applock.features.applist.domain.InstalledApp
+import dev.riyadm.applock.features.applist.domain.LockBlockReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -49,6 +51,16 @@ data class AppListUiState(
     val isEmpty: Boolean get() = lockedApps.isEmpty() && otherApps.isEmpty()
 }
 
+/**
+ * Search results, plus how many more apps match but are hidden because "Show system apps" is off
+ * (e.g. "Package installer"), so the search can offer to show them.
+ */
+@Immutable
+data class SearchUiState(
+    val results: List<InstalledApp> = emptyList(),
+    val hiddenSystemMatches: Int = 0,
+)
+
 private data class ListOptions(
     val filter: AppFilter = AppFilter.ALL,
     val sort: AppSort = AppSort.NAME,
@@ -70,6 +82,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Lock profiles; the active profile's apps are [lockedPackages]. */
     val profiles: StateFlow<LockProfilesState> = appLockRepository.profiles.state
+
+    /** Listed apps that can't be locked (App Lock, SystemUI, launchers, keyboards, …), with the reason. */
+    private val _lockBlocks = MutableStateFlow<Map<String, LockBlockReason>>(emptyMap())
+    val lockBlocks: StateFlow<Map<String, LockBlockReason>> = _lockBlocks.asStateFlow()
 
     /** Apps with their own security level. */
     val securityLevels: StateFlow<Map<String, SecurityLevel>> = appLockRepository.appPolicies.levels
@@ -101,27 +117,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Search results don't depend on the locked set, so toggling a result only changes that
      * row's switch instead of rebuilding the list.
      */
-    val searchResults: StateFlow<List<InstalledApp>> = combine(
+    val searchResults: StateFlow<SearchUiState> = combine(
         allApps,
         _searchQuery.debounce { if (it.isEmpty()) 0L else SEARCH_DEBOUNCE_MS },
         options,
     ) { apps, query, opts ->
         val trimmed = query.trim()
         if (apps == null || trimmed.isEmpty()) {
-            emptyList()
+            SearchUiState()
         } else {
             val locked = _lockedPackages.value
-            apps.filter { app ->
-                (opts.showSystemApps || app.isUserFacing || app.packageName in locked) &&
-                        app.matches(trimmed)
-            }
+            val (shown, hidden) = apps.asSequence()
+                .filter { it.matches(trimmed) }
+                .partition { app -> opts.showSystemApps || app.isUserFacing || app.packageName in locked }
+            SearchUiState(results = shown, hiddenSystemMatches = hidden.size)
         }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = emptyList()
+            initialValue = SearchUiState()
         )
 
     private var reloadJob: Job? = null
@@ -204,7 +220,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
             try {
-                allApps.value = appSearchManager.loadInstalledApps(useCache)
+                publishApps(appSearchManager.loadInstalledApps(useCache))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load apps", e)
                 if (allApps.value == null) allApps.value = emptyList()
@@ -213,13 +229,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Adds the hosted entries (Gemini in the Google app) and works out which apps can't be locked. */
+    private suspend fun publishApps(installed: List<InstalledApp>) {
+        val context = getApplication<Application>()
+        val (apps, blocks) = withContext(Dispatchers.IO) {
+            val apps = HostedAppEntries.withHostedEntries(context, installed, appLockRepository.getLockedApps())
+            apps to HostedAppEntries.lockBlocks(context, apps)
+        }
+        _lockBlocks.value = blocks
+        allApps.value = apps
+    }
+
     private fun scheduleReload() {
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
             delay(PACKAGE_CHANGE_DEBOUNCE_MS)
             AppSearchManager.invalidate()
             try {
-                allApps.value = appSearchManager.loadInstalledApps(useCache = false)
+                publishApps(appSearchManager.loadInstalledApps(useCache = false))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to reload apps", e)
             }
@@ -252,6 +279,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setLocked(packageName: String, locked: Boolean) {
+        if (locked && packageName in _lockBlocks.value) return
         if (locked) {
             appLockRepository.addLockedApp(packageName)
         } else {
@@ -263,7 +291,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Locks or unlocks [packageNames], returning the packages whose state actually changed. */
     fun setLocked(packageNames: Set<String>, locked: Boolean): Set<String> {
         val current = _lockedPackages.value
-        val changed = if (locked) packageNames - current else packageNames intersect current
+        val changed = if (locked) {
+            packageNames - current - _lockBlocks.value.keys
+        } else {
+            packageNames intersect current
+        }
         if (changed.isEmpty()) return changed
         if (locked) {
             appLockRepository.addMultipleLockedApps(changed)
@@ -304,7 +336,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun lockAllUserApps(): Set<String> {
         val apps = allApps.value ?: return emptySet()
         val candidates = withContext(Dispatchers.Default) {
-            val excluded = homePackages() + getApplication<Application>().packageName
+            val excluded = homePackages() + getApplication<Application>().packageName + _lockBlocks.value.keys
             apps.asSequence()
                 .filter { it.isUserFacing && it.packageName !in excluded }
                 .map { it.packageName }
