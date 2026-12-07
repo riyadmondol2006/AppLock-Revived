@@ -36,6 +36,7 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.core.utils.enableAccessibilityServiceWithShizuku
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.BackendImplementation
+import dev.riyadm.applock.features.admin.DeviceAdminController
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenOverlayManager
 import dev.riyadm.applock.services.AppLockConstants.ACCESSIBILITY_SETTINGS_CLASSES
 import dev.riyadm.applock.services.AppLockConstants.EXCLUDED_APPS
@@ -264,8 +265,10 @@ class AppLockAccessibilityService : AccessibilityService() {
             trackInstallerFlow(event, packageName)
         }
 
+        // Guard the admin / uninstall screens only while anti-uninstall is on, and not during the
+        // short grace period after the user authenticated to turn it off.
         if ((packageName == SETTINGS_PACKAGE || packageName in PACKAGE_INSTALLER_PACKAGES) &&
-            config.antiUninstallEnabled
+            config.antiUninstallEnabled && !DeviceAdminController.isDisableGraceActive()
         ) {
             checkForDeviceAdminDeactivation(event, packageName)
         }
