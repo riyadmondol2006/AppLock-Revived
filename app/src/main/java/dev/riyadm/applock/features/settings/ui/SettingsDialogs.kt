@@ -78,7 +78,7 @@ fun UnlockDurationSheet(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = description ?: stringResource(R.string.settings_unlock_duration_sheet_desc),
+                text = description ?: stringResource(R.string.relock_duration_sheet_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp)

@@ -319,7 +319,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return
         if (AppLockManager.isWithinUnlockDuration(
                 packageName,
-                appLockRepository.getUnlockTimeDuration(),
+                appLockRepository.getUnlockTimeDuration(packageName),
                 System.currentTimeMillis()
             )
         ) {
@@ -366,8 +366,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         if ((unlocked.isNotEmpty() && packageName !in triggerExcluded) || (overlay != null && overlay != packageName)) {
             val snapshot = visibleWindows()
             if (snapshot.complete) {
-                if (packageName !in triggerExcluded) {
-                    unlocked.filter { it !in snapshot.appPackages && !isQuickSettingsOnScreen(it, snapshot) }
+                // A permission dialog, the chooser or the system UI on top doesn't mean the
+                // user left the app below.
+                if (packageName !in triggerExcluded && !isTransientWindow(packageName)) {
+                    RelockRules.sessionsToEnd(unlocked, snapshot.appPackages, ::isTransientWindow)
+                        .filter { !isQuickSettingsOnScreen(it, snapshot) }
                         .forEach(AppLockManager::revokeTemporaryUnlock)
                 }
                 if (overlay != null && overlay != packageName && overlay !in snapshot.appPackages &&
@@ -391,9 +394,10 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (AppLockManager.allowHostedPicker(packageName)) return false
         if (AppLockManager.isBiometricAuthInProgress()) return false
         if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return false
-        if (AppLockManager.isWithinUnlockDuration(
+        // Back on screen within its relock window (or the post-unlock grace): resume the session.
+        if (AppLockManager.resumeIfWithinUnlockDuration(
                 packageName,
-                appLockRepository.getUnlockTimeDuration(),
+                appLockRepository.getUnlockTimeDuration(packageName),
                 System.currentTimeMillis()
             )
         ) {
@@ -570,8 +574,12 @@ class AppLockAccessibilityService : AccessibilityService() {
             val inExcludedApp = foreground in appLockRepository.getTriggerExcludedApps() &&
                     foreground in snapshot.appPackages
             if (!inExcludedApp) {
-                AppLockManager.unlockedAppsSnapshot()
-                    .filter { it !in snapshot.appPackages && it !in snapshot.floatingPackages }
+                RelockRules.sessionsToEnd(
+                    AppLockManager.unlockedAppsSnapshot(),
+                    snapshot.appPackages,
+                    ::isTransientWindow
+                )
+                    .filter { it !in snapshot.floatingPackages }
                     .forEach(AppLockManager::revokeTemporaryUnlock)
             }
 
@@ -662,10 +670,13 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     private fun handleDeviceLocked(): Boolean {
         if (!applicationContext.isDeviceLocked()) return false
-        AppLockManager.appUnlockTimes.clear()
-        AppLockManager.clearTemporarilyUnlockedApp()
+        AppLockManager.forgetAllUnlocks()
         return true
     }
+
+    /** System windows that sit on top of an app without the user leaving it (see [RelockRules]). */
+    private fun isTransientWindow(packageName: String): Boolean =
+        RelockRules.isTransientSystemPackage(packageName, keyboardPackages)
 
     private fun isIgnoredPackage(packageName: String): Boolean {
         return packageName == this.packageName ||

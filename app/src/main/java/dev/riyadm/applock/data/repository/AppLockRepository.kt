@@ -7,6 +7,7 @@ import dev.riyadm.applock.core.update.UpdateCheckJobService
 import dev.riyadm.applock.data.manager.BackendServiceManager
 import dev.riyadm.applock.features.intruder.capture.IntruderCapture
 import dev.riyadm.applock.services.AppLockManager
+import dev.riyadm.applock.services.RelockRules
 
 /**
  * Main repository that coordinates between different specialized repositories and managers.
@@ -95,6 +96,16 @@ class AppLockRepository(private val context: Context) {
     /** Unlock duration in effect: the active profile's override, else the global setting. */
     fun getUnlockTimeDuration(): Int =
         profiles.activeUnlockDurationOverride() ?: preferencesRepository.getUnlockTimeDuration()
+
+    /**
+     * Unlock duration in effect for [packageName]: its own relock rule, else the active
+     * profile's override, else the global setting.
+     */
+    fun getUnlockTimeDuration(packageName: String): Int = RelockRules.effectiveMinutes(
+        appRule = appPolicies.relockMinutesFor(packageName),
+        profileOverride = profiles.activeUnlockDurationOverride(),
+        global = preferencesRepository.getUnlockTimeDuration()
+    )
 
     fun getGlobalUnlockTimeDuration(): Int = preferencesRepository.getUnlockTimeDuration()
     fun setAutoUnlockEnabled(enabled: Boolean) = preferencesRepository.setAutoUnlockEnabled(enabled)

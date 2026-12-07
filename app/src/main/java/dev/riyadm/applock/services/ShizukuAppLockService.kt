@@ -211,11 +211,16 @@ class ShizukuAppLockService : Service() {
                 if (config.isLocked(packageName)) {
                     AppLockManager.markUnlocked(packageName)
                 }
-            } else if (packageName !in triggerExclusions) {
-                // Apps that are no longer on screen end their unlocked session.
-                AppLockManager.unlockedAppsSnapshot()
-                    .filter { it !in visiblePackages }
-                    .forEach(AppLockManager::revokeTemporaryUnlock)
+            } else if (packageName !in triggerExclusions &&
+                !RelockRules.isTransientSystemPackage(packageName)
+            ) {
+                // Apps that are no longer on screen end their unlocked session and start their
+                // relock countdown. A permission dialog or the chooser on top doesn't count.
+                RelockRules.sessionsToEnd(
+                    AppLockManager.unlockedAppsSnapshot(),
+                    visiblePackages,
+                    RelockRules::isTransientSystemPackage
+                ).forEach(AppLockManager::revokeTemporaryUnlock)
             }
         }
 
@@ -233,9 +238,10 @@ class ShizukuAppLockService : Service() {
         if (AppLockManager.allowHostedPicker(packageName)) return false
         if (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth) return false
         if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return false
-        if (AppLockManager.isWithinUnlockDuration(
+        // Back within its relock window (or the post-unlock grace): resume the session.
+        if (AppLockManager.resumeIfWithinUnlockDuration(
                 packageName,
-                appLockRepository.getUnlockTimeDuration(),
+                appLockRepository.getUnlockTimeDuration(packageName),
                 currentTime
             )
         ) {

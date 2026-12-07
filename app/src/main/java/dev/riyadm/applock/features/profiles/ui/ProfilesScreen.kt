@@ -543,7 +543,7 @@ private fun ProfileUnlockDurationSheet(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.profiles_unlock_duration_sheet_desc),
+                text = stringResource(R.string.relock_profile_duration_sheet_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp)

@@ -235,8 +235,7 @@ class UsageLockService : Service() {
 
         if (!config.protectEnabled) return
         if (applicationContext.isDeviceLocked()) {
-            AppLockManager.appUnlockTimes.clear()
-            AppLockManager.clearTemporarilyUnlockedApp()
+            AppLockManager.forgetAllUnlocks()
             previousForegroundPackage = ""
             return
         }
@@ -255,8 +254,11 @@ class UsageLockService : Service() {
                 }
                 return
             }
-            // Leaving an unlocked app ends its session (unlock duration still applies).
-            if (currentPackage !in triggerExcluded) {
+            // Leaving an unlocked app ends its session and starts its relock countdown. A
+            // permission dialog or the chooser on top is not leaving it.
+            if (currentPackage !in triggerExcluded &&
+                !RelockRules.isTransientSystemPackage(currentPackage, keyboardPackages)
+            ) {
                 (AppLockManager.unlockedAppsSnapshot() - currentPackage)
                     .forEach(AppLockManager::revokeTemporaryUnlock)
             }
@@ -342,9 +344,10 @@ class UsageLockService : Service() {
         if (AppLockManager.allowHostedPicker(packageName)) return
         if (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth) return
 
-        if (AppLockManager.isWithinUnlockDuration(
+        // Back within its relock window (or the post-unlock grace): resume the session.
+        if (AppLockManager.resumeIfWithinUnlockDuration(
                 packageName,
-                appLockRepository.getUnlockTimeDuration(),
+                appLockRepository.getUnlockTimeDuration(packageName),
                 currentTime
             )
         ) {

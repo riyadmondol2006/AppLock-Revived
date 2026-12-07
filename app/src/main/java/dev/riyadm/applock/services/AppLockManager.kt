@@ -69,7 +69,8 @@ object AppLockManager {
     var temporarilyUnlockedApp: String = ""
         private set
 
-    val appUnlockTimes = ConcurrentHashMap<String, Long>()
+    /** Unlock and exit times; the relock countdown runs from the exit (see [RelockRules]). */
+    private val timeline = UnlockTimeline()
     val isLockScreenShown = AtomicBoolean(false)
 
     /** Time at which a backend last requested the lock screen; used to detect a stuck flag. */
@@ -99,6 +100,7 @@ object AppLockManager {
             if (elapsed <= GRACE_PERIOD_MS) {
                 LogUtils.d(TAG, "Restoring unlock state for $packageName (elapsed: ${elapsed}ms)")
                 markUnlocked(packageName)
+                timeline.onReturned(packageName)
                 recentlyLeftApp = ""
                 recentlyLeftTime = 0L
                 return true
@@ -115,10 +117,11 @@ object AppLockManager {
     )
 
     fun unlockApp(packageName: String) {
+        val now = System.currentTimeMillis()
         markUnlocked(packageName)
-        appUnlockTimes[packageName] = System.currentTimeMillis()
+        timeline.onUnlocked(packageName, now)
         isLockScreenShown.set(false)
-        LogUtils.d(TAG, "App $packageName unlocked at ${appUnlockTimes[packageName]}")
+        LogUtils.d(TAG, "App $packageName unlocked at $now")
         AppLockAccessibilityService.onAppUnlocked(packageName)
     }
 
@@ -175,9 +178,13 @@ object AppLockManager {
 
     fun unlockedAppsSnapshot(): Set<String> = unlockedApps.toSet()
 
-    /** Ends the unlocked session of a single app (it will need auth again, subject to the unlock duration). */
+    /**
+     * Ends the unlocked session of a single app because it left the screen. It will need auth
+     * again once its unlock duration, counted from now, has passed.
+     */
     fun revokeTemporaryUnlock(packageName: String) {
         if (unlockedApps.remove(packageName)) {
+            timeline.onLeft(packageName, System.currentTimeMillis())
             LogUtils.d(TAG, "Revoked temporary unlock for $packageName")
         }
         if (temporarilyUnlockedApp == packageName) {
@@ -185,14 +192,23 @@ object AppLockManager {
         }
     }
 
+    /** Ends every unlocked session (e.g. the home screen was reached); relock countdowns start now. */
     fun clearTemporarilyUnlockedApp() {
+        val now = System.currentTimeMillis()
+        unlockedApps.forEach { timeline.onLeft(it, now) }
         unlockedApps.clear()
         temporarilyUnlockedApp = ""
     }
 
+    /** The device got locked: every unlock is forgotten. */
+    fun forgetAllUnlocks() {
+        clearTemporarilyUnlockedApp()
+        timeline.clear()
+    }
+
     fun clearAppUnlockState(packageName: String) {
         revokeTemporaryUnlock(packageName)
-        appUnlockTimes.remove(packageName)
+        timeline.forget(packageName)
         if (packageName == recentlyLeftApp) {
             recentlyLeftApp = ""
             recentlyLeftTime = 0L
@@ -209,8 +225,7 @@ object AppLockManager {
      * force-stop the app in use.
      */
     fun lockAllNow(closeApps: Boolean = false) {
-        clearTemporarilyUnlockedApp()
-        appUnlockTimes.clear()
+        forgetAllUnlocks()
         recentlyLeftApp = ""
         recentlyLeftTime = 0L
         LogUtils.d(TAG, "All apps locked on request")
@@ -219,20 +234,29 @@ object AppLockManager {
     }
 
     /**
-     * Returns true when [packageName] is still within its unlock duration. Clears the timestamp
-     * once the duration has expired.
+     * True when [packageName] may be shown without authenticating: it is in use right now after
+     * an unlock, or it left the screen less than [durationMinutes] ago (see [RelockRules]).
+     * Read-only; lock backends use [resumeIfWithinUnlockDuration] instead.
      */
     fun isWithinUnlockDuration(packageName: String, durationMinutes: Int, now: Long): Boolean {
-        val unlockTimestamp = appUnlockTimes[packageName] ?: return false
-        if (durationMinutes <= 0 || unlockTimestamp <= 0L) return false
-        if (durationMinutes >= AppLockConstants.UNLOCK_UNTIL_SCREEN_OFF_MINUTES) return true
+        if (!timeline.hasUnlock(packageName)) return false
+        if (isAppTemporarilyUnlocked(packageName)) return true
+        return timeline.mayReturnWithoutAuth(packageName, durationMinutes, now)
+    }
 
-        val elapsed = now - unlockTimestamp
-        if (elapsed in 0 until durationMinutes.toLong() * 60_000L) return true
-
-        LogUtils.d(TAG, "Unlock duration expired for $packageName")
-        appUnlockTimes.remove(packageName)
-        return false
+    /**
+     * For lock backends, when [packageName] is (back) on screen and not in an unlocked session:
+     * returns true if it may stay unlocked, and then resumes its session so the countdown
+     * pauses until it leaves again. An app in use is never locked because time passed.
+     */
+    fun resumeIfWithinUnlockDuration(packageName: String, durationMinutes: Int, now: Long): Boolean {
+        if (!timeline.mayReturnWithoutAuth(packageName, durationMinutes, now, forgetExpired = true)) {
+            return false
+        }
+        timeline.onReturned(packageName)
+        markUnlocked(packageName)
+        LogUtils.d(TAG, "Resumed unlocked session for $packageName")
+        return true
     }
 
     /** Called by polling backends right before launching the lock screen activity. */
@@ -257,8 +281,7 @@ object AppLockManager {
 
     fun onScreenOff() {
         isLockScreenShown.set(false)
-        clearTemporarilyUnlockedApp()
-        appUnlockTimes.clear()
+        forgetAllUnlocks()
     }
 
     fun stopAllOtherServices(context: Context, excludeService: Class<*>) {

@@ -74,6 +74,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Apps with their own security level. */
     val securityLevels: StateFlow<Map<String, SecurityLevel>> = appLockRepository.appPolicies.levels
 
+    /** Apps with their own relock rule (minutes). */
+    val relockRules: StateFlow<Map<String, Int>> = appLockRepository.appPolicies.relockRules
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -281,6 +284,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSecurityLevel(packageName: String, level: SecurityLevel) {
         viewModelScope.launch(Dispatchers.IO) { appLockRepository.appPolicies.setLevel(packageName, level) }
     }
+
+    fun setRelockMinutes(packageName: String, minutes: Int?) {
+        viewModelScope.launch(Dispatchers.IO) { appLockRepository.appPolicies.setRelockMinutes(packageName, minutes) }
+    }
+
+    /** Unlock duration of apps without their own relock rule: the profile's, else the global one. */
+    fun defaultRelockMinutes(): Int = appLockRepository.getUnlockTimeDuration()
 
     fun setProfileMembership(profileId: String, packageName: String, member: Boolean) {
         appLockRepository.setProfileMembership(profileId, packageName, member)

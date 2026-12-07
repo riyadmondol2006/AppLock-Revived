@@ -102,8 +102,8 @@ data class AppLockPolicy(
 }
 
 /**
- * Per-app [SecurityLevel]s, stored in their own preferences file. Apps without an entry use
- * [SecurityLevel.DEFAULT].
+ * Per-app [SecurityLevel]s and relock rules, each stored in their own preferences file. Apps
+ * without an entry use [SecurityLevel.DEFAULT] and the profile / global unlock duration.
  */
 class AppPolicyRepository(
     context: Context,
@@ -113,7 +113,44 @@ class AppPolicyRepository(
     private val preferences: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    private val relockPreferences: SharedPreferences =
+        context.getSharedPreferences(RELOCK_PREFS_NAME, Context.MODE_PRIVATE)
+
     private val _levels = MutableStateFlow(readAll())
+    private val _relockRules = MutableStateFlow(readRelockRules())
+
+    /**
+     * Every app with its own relock rule, in unlock-duration minutes: 0 locks immediately,
+     * values at or above [dev.riyadm.applock.services.AppLockConstants.UNLOCK_UNTIL_SCREEN_OFF_MINUTES]
+     * keep it unlocked until the screen turns off. Apps without an entry use the default.
+     */
+    val relockRules: StateFlow<Map<String, Int>> = _relockRules.asStateFlow()
+
+    /** The app's own relock rule in minutes, or null to use the profile / global duration. */
+    fun relockMinutesFor(packageName: String): Int? = _relockRules.value[packageName]
+
+    fun setRelockMinutes(packageName: String, minutes: Int?) {
+        if (packageName.isBlank()) return
+        synchronized(this) {
+            relockPreferences.edit(commit = true) {
+                if (minutes == null || minutes < 0) remove(packageName) else putInt(packageName, minutes)
+            }
+            _relockRules.value = readRelockRules()
+        }
+    }
+
+    /** Replaces every relock rule, e.g. from a backup. */
+    fun replaceAllRelockRules(rules: Map<String, Int>) {
+        synchronized(this) {
+            relockPreferences.edit(commit = true) {
+                clear()
+                rules.forEach { (pkg, minutes) ->
+                    if (pkg.isNotBlank() && minutes >= 0) putInt(pkg, minutes)
+                }
+            }
+            _relockRules.value = readRelockRules()
+        }
+    }
 
     /** Every app with a non-default level. */
     val levels: StateFlow<Map<String, SecurityLevel>> = _levels.asStateFlow()
@@ -152,7 +189,13 @@ class AppPolicyRepository(
             if (level == SecurityLevel.DEFAULT) null else key to level
         }.toMap()
 
+    private fun readRelockRules(): Map<String, Int> =
+        relockPreferences.all.mapNotNull { (key, value) ->
+            (value as? Int)?.takeIf { it >= 0 }?.let { key to it }
+        }.toMap()
+
     private companion object {
         const val PREFS_NAME = "app_lock_policies"
+        const val RELOCK_PREFS_NAME = "app_relock_rules"
     }
 }

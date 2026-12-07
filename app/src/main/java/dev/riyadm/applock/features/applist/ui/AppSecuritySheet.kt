@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LockClock
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,6 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -58,7 +64,10 @@ import dev.riyadm.applock.features.settings.ui.SettingsSectionHeader
 import dev.riyadm.applock.features.settings.ui.settingsItemColors
 import dev.riyadm.applock.ui.motion.rememberAppHaptics
 
-/** Per-app security level and profile membership for one app. */
+/**
+ * Per-app security level, relock rule and profile membership for one app. [relockMinutes] is the
+ * app's own relock rule (null: [defaultRelockMinutes], the profile or settings duration).
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppSecuritySheet(
@@ -67,6 +76,9 @@ fun AppSecuritySheet(
     profiles: LockProfilesState,
     biometricAvailable: Boolean,
     onLevelChange: (SecurityLevel) -> Unit,
+    relockMinutes: Int?,
+    defaultRelockMinutes: Int,
+    onRelockChange: (Int?) -> Unit,
     onMembershipChange: (profileId: String, member: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -77,6 +89,7 @@ fun AppSecuritySheet(
     val haptics = rememberAppHaptics()
     val motion = MaterialTheme.motionScheme
     val levels = SecurityLevel.entries
+    var showRelockSheet by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -171,6 +184,22 @@ fun AppSecuritySheet(
                 }
             }
 
+            SettingsSectionHeader(stringResource(R.string.relock_section_title))
+            SegmentedListItem(
+                onClick = {
+                    haptics.tick()
+                    showRelockSheet = true
+                },
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                leadingContent = { SettingsIcon(Icons.Rounded.LockClock) },
+                supportingContent = { Text(relockRuleLabel(relockMinutes, defaultRelockMinutes)) },
+                trailingContent = {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                },
+                colors = settingsItemColors(),
+                content = { Text(stringResource(R.string.relock_row_title)) }
+            )
+
             SettingsSectionHeader(stringResource(R.string.policy_sheet_section_profiles))
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 profiles.profiles.forEachIndexed { index, profile ->
@@ -202,14 +231,31 @@ fun AppSecuritySheet(
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (showRelockSheet) {
+        AppRelockRuleSheet(
+            current = relockMinutes,
+            defaultMinutes = defaultRelockMinutes,
+            onDismiss = { showRelockSheet = false },
+            onSelect = onRelockChange
+        )
+    }
 }
 
-/** Trailing button on a locked app row; filled when the app has its own security level. */
+/**
+ * Trailing button on a locked app row; filled when the app has its own security level or
+ * relock rule ([customRelock]).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PolicyTuneButton(level: SecurityLevel, appLabel: String, onClick: () -> Unit) {
+fun PolicyTuneButton(
+    level: SecurityLevel,
+    appLabel: String,
+    onClick: () -> Unit,
+    customRelock: Boolean = false,
+) {
     val description = stringResource(R.string.policy_tune_cd, appLabel)
-    if (level == SecurityLevel.DEFAULT) {
+    if (level == SecurityLevel.DEFAULT && !customRelock) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
             Icon(level.icon, contentDescription = description)
         }

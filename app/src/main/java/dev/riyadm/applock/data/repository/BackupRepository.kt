@@ -26,6 +26,7 @@ class BackupRepository(
         val settings: Int,
         val profiles: Int = 0,
         val securityLevels: Int = 0,
+        val relockRules: Int = 0,
     )
 
     /** The file is encrypted and [import] was called without a password. */
@@ -103,6 +104,7 @@ class BackupRepository(
         val extra = root.optJSONObject(FIELD_EXTRA_SETTINGS).toMap()
         val profiles = parseProfiles(root.opt(FIELD_PROFILES))
         val levels = parseSecurityLevels(root.opt(FIELD_SECURITY_LEVELS))
+        val relockRules = parseRelockRules(root.opt(FIELD_RELOCK_RULES))
 
         repository.replaceAppLists(locked = locked, excluded = excluded, antiUninstall = antiUninstall)
         // Without profiles in the file, the locked-apps set written above is the active profile.
@@ -110,13 +112,15 @@ class BackupRepository(
             ?.takeIf { repository.restoreProfiles(it.profiles, it.activeId, locked) }
             ?.profiles?.size ?: 0
         levels?.let(repository.appPolicies::replaceAll)
+        relockRules?.let(repository.appPolicies::replaceAllRelockRules)
         val applied = repository.importSettings(settings) + HardeningPreferences(context).importValues(extra)
 
         return ImportResult(
             lockedApps = locked.size,
             settings = applied,
             profiles = restoredProfiles,
-            securityLevels = levels?.size ?: 0
+            securityLevels = levels?.size ?: 0,
+            relockRules = relockRules?.size ?: 0
         )
     }
 
@@ -179,6 +183,18 @@ class BackupRepository(
             .toMap()
     }
 
+    /**
+     * Valid per-app relock rules (minutes) from the backup, or null if the field is missing or
+     * not an object. Entries that aren't a non-negative whole number are skipped.
+     */
+    private fun parseRelockRules(value: Any?): Map<String, Int>? {
+        val json = value as? JSONObject ?: return null
+        return json.keys().asSequence()
+            .filter { it.isNotBlank() && it.length <= MAX_PACKAGE_LENGTH }
+            .mapNotNull { pkg -> json.opt(pkg).toNonNegativeInt()?.let { pkg to it } }
+            .toMap()
+    }
+
     private fun Any?.toNonNegativeInt(): Int? {
         val number = this as? Number ?: return null
         val long = number.toLong()
@@ -203,6 +219,7 @@ class BackupRepository(
             .put(FIELD_EXTRA_SETTINGS, extra)
             .put(FIELD_PROFILES, buildProfiles())
             .put(FIELD_SECURITY_LEVELS, buildSecurityLevels())
+            .put(FIELD_RELOCK_RULES, buildRelockRules())
     }
 
     private fun buildProfiles(): JSONObject {
@@ -226,6 +243,14 @@ class BackupRepository(
         val json = JSONObject()
         repository.appPolicies.levels.value.toSortedMap().forEach { (pkg, level) ->
             if (level != SecurityLevel.DEFAULT) json.put(pkg, level.name)
+        }
+        return json
+    }
+
+    private fun buildRelockRules(): JSONObject {
+        val json = JSONObject()
+        repository.appPolicies.relockRules.value.toSortedMap().forEach { (pkg, minutes) ->
+            json.put(pkg, minutes)
         }
         return json
     }
@@ -271,6 +296,7 @@ class BackupRepository(
         private const val FIELD_PROFILE_APPS = "apps"
         private const val FIELD_PROFILE_UNLOCK = "unlockMinutes"
         private const val FIELD_SECURITY_LEVELS = "appSecurityLevels"
+        private const val FIELD_RELOCK_RULES = "appRelockRules"
         private const val MAX_PROFILES = 64
         private const val MAX_ID_LENGTH = 64
         private const val MAX_PACKAGE_LENGTH = 255

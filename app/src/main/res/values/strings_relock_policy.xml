@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unlock duration: the countdown starts when the app is left, not when it is unlocked -->
+    <string name="relock_duration_sheet_desc">How long an app stays unlocked after you leave it. While you are using it, it never locks.</string>
+    <string name="relock_profile_duration_sheet_desc">How long apps of this profile stay unlocked after you leave them. While you are using one, it never locks.</string>
+
+    <!-- Per-app relock rule (app security sheet) -->
+    <string name="relock_section_title">Relock</string>
+    <string name="relock_row_title">Lock again</string>
+    <string name="relock_use_default">Use default (%1$s)</string>
+    <string name="relock_sheet_title">Lock this app again</string>
+    <string name="relock_sheet_desc">When this app asks for authentication again after you leave it. Overrides the profile and settings duration for this app only. If an app keeps closing and reopening right after you unlock it, try a short duration or \"Until the screen turns off\".</string>
+</resources>

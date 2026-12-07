@@ -160,6 +160,7 @@ fun MainScreen(
     val selectionMode = selection.isNotEmpty()
     val profiles by mainViewModel.profiles.collectAsStateWithLifecycle()
     val securityLevels by mainViewModel.securityLevels.collectAsStateWithLifecycle()
+    val relockRules by mainViewModel.relockRules.collectAsStateWithLifecycle()
     var tunedApp by remember { mutableStateOf<InstalledApp?>(null) }
 
     var status by remember { mutableStateOf(context.readProtectionStatus()) }
@@ -428,6 +429,7 @@ fun MainScreen(
                             onSelect = onSelect,
                             onStartSelection = onStartSelection,
                             securityLevels = securityLevels,
+                            relockRules = relockRules,
                             onTune = onTune
                         )
                         appSection(
@@ -481,6 +483,9 @@ fun MainScreen(
             profiles = profiles,
             biometricAvailable = biometricAvailable,
             onLevelChange = { mainViewModel.setSecurityLevel(app.packageName, it) },
+            relockMinutes = relockRules[app.packageName],
+            defaultRelockMinutes = remember(app, profiles) { mainViewModel.defaultRelockMinutes() },
+            onRelockChange = { mainViewModel.setRelockMinutes(app.packageName, it) },
             onMembershipChange = { profileId, member ->
                 mainViewModel.setProfileMembership(profileId, app.packageName, member)
             },
@@ -510,6 +515,7 @@ private fun LazyListScope.appSection(
     onSelect: (String, Boolean) -> Unit,
     onStartSelection: (InstalledApp) -> Unit,
     securityLevels: Map<String, SecurityLevel> = emptyMap(),
+    relockRules: Map<String, Int> = emptyMap(),
     onTune: ((InstalledApp) -> Unit)? = null,
 ) {
     if (apps.isEmpty()) return
@@ -532,7 +538,8 @@ private fun LazyListScope.appSection(
                     PolicyTuneButton(
                         level = securityLevels[app.packageName] ?: SecurityLevel.DEFAULT,
                         appLabel = app.label,
-                        onClick = { onTune(app) }
+                        onClick = { onTune(app) },
+                        customRelock = app.packageName in relockRules
                     )
                 }
             } else null,
