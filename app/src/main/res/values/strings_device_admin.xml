@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AdminDisableActivity.kt -->
+    <string name="device_admin_disable_subtitle">Enter your credential to turn off anti-uninstall and remove device admin.</string>
+    <string name="device_admin_disabled_toast">Anti-uninstall is off and device admin was removed. App Lock can now be uninstalled.</string>
+    <string name="device_admin_remove_failed_toast">Anti-uninstall is off, but device admin could not be removed. Remove it in Settings › Security › Device admin apps.</string>
+
+    <!-- DeviceAdmin.kt, shown by the system before the admin is deactivated -->
+    <string name="device_admin_disable_requested_warning">Anti-uninstall protection is on. To turn it off, open App Lock › Settings › Protection and switch off Anti-Uninstall Protection.</string>
+
+    <!-- SettingsScreen.kt, admin still active while anti-uninstall is off -->
+    <string name="device_admin_leftover_title">Remove device admin</string>
+    <string name="device_admin_leftover_desc">Anti-uninstall is off, but App Lock is still a device admin, so Android won\'t let you uninstall it. Tap to remove the admin permission.</string>
+    <string name="device_admin_removed_snackbar">Device admin removed</string>
+    <string name="device_admin_remove_failed_snackbar">Couldn\'t remove device admin. Remove it in Settings › Security › Device admin apps.</string>
+</resources>

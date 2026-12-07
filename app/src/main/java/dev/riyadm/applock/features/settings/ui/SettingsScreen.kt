@@ -1,7 +1,6 @@
 package dev.riyadm.applock.features.settings.ui
 
 import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -14,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.History
@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -63,7 +64,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import dev.riyadm.applock.AppLockApplication
 import dev.riyadm.applock.R
-import dev.riyadm.applock.core.broadcast.DeviceAdmin
 import dev.riyadm.applock.core.navigation.Screen
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.isAccessibilityServiceEnabled
@@ -73,6 +73,7 @@ import dev.riyadm.applock.data.repository.BackupRepository
 import dev.riyadm.applock.data.repository.LockProfile
 import dev.riyadm.applock.data.repository.PreferencesRepository
 import dev.riyadm.applock.features.admin.AdminDisableActivity
+import dev.riyadm.applock.features.admin.DeviceAdminController
 import dev.riyadm.applock.features.profiles.ui.profileName
 import dev.riyadm.applock.ui.icons.BrightnessHigh
 import dev.riyadm.applock.ui.icons.Fingerprint
@@ -80,6 +81,7 @@ import dev.riyadm.applock.ui.icons.FingerprintOff
 import dev.riyadm.applock.ui.icons.Timer
 import dev.riyadm.applock.ui.theme.AppearanceSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val FAILED_ATTEMPT_OPTIONS = listOf(0, 3, 5, 10)
@@ -175,6 +177,8 @@ private class SettingsItemsContext(
     val overridingProfile: LockProfile?,
     val onUnlockDurationClick: () -> Unit,
     val onAntiUninstallChanged: (Boolean) -> Unit,
+    val deviceAdminActive: Boolean,
+    val onRemoveDeviceAdmin: () -> Unit,
     val onImported: (BackupRepository.ImportResult) -> Unit
 )
 
@@ -202,7 +206,12 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
 
         SettingsCategory.Protection -> {
             item(key = "protection", contentType = "section") {
-                ProtectionSection(state = c.state, onAntiUninstallChanged = c.onAntiUninstallChanged)
+                ProtectionSection(
+                    state = c.state,
+                    onAntiUninstallChanged = c.onAntiUninstallChanged,
+                    deviceAdminActive = c.deviceAdminActive,
+                    onRemoveDeviceAdmin = c.onRemoveDeviceAdmin
+                )
             }
             item(key = "system_components", contentType = "section") { SystemComponentsSection(c.repository) }
             item(key = "hardening", contentType = "section") { HardeningSection(c.state.unlockLog) }
@@ -281,9 +290,13 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
     var restoreResult by remember { mutableStateOf<BackupRepository.ImportResult?>(null) }
     // The user asked for anti-uninstall but still had to grant permissions in other screens
     var pendingAntiUninstall by rememberSaveable { mutableStateOf(false) }
+    // Device admin can be granted or removed outside the app; re-read on every resume.
+    var deviceAdminActive by remember { mutableStateOf(DeviceAdminController.isActive(context)) }
+    val coroutineScope = rememberCoroutineScope()
 
     LifecycleResumeEffect(state) {
         state.refreshExternal()
+        deviceAdminActive = DeviceAdminController.isActive(context)
         resumeCount++
         if (pendingAntiUninstall && !state.antiUninstall) {
             val hasAdmin = context.hasDeviceAdmin()
@@ -305,7 +318,8 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
     }
 
     fun requestDeviceAdmin() {
-        val component = ComponentName(context, DeviceAdmin::class.java)
+        val component = DeviceAdminController.component(context)
+        DeviceAdminController.markEnableRequested(context)
         val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
             putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
             putExtra(
@@ -314,6 +328,20 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
             )
         }
         context.startActivity(intent)
+    }
+
+    // Anti-uninstall is already off, so no credential is needed to drop the leftover admin.
+    fun removeDeviceAdmin() {
+        coroutineScope.launch {
+            val removed = DeviceAdminController.remove(context.applicationContext)
+            deviceAdminActive = DeviceAdminController.isActive(context)
+            snackbarHostState.showSnackbar(
+                context.getString(
+                    if (removed) R.string.device_admin_removed_snackbar
+                    else R.string.device_admin_remove_failed_snackbar
+                )
+            )
+        }
     }
 
     fun onAntiUninstallChanged(enable: Boolean) {
@@ -412,6 +440,9 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
         overridingProfile = overridingProfile,
         onUnlockDurationClick = { showUnlockDurationSheet = true },
         onAntiUninstallChanged = ::onAntiUninstallChanged,
+        // Mid-setup (still waiting for accessibility) the new admin isn't a leftover.
+        deviceAdminActive = deviceAdminActive && !pendingAntiUninstall,
+        onRemoveDeviceAdmin = ::removeDeviceAdmin,
         onImported = { result ->
             AppearanceSettings.load(repository)
             applyBackend(context, repository, repository.getBackendImplementation())
@@ -625,7 +656,12 @@ private fun SecuritySection(
 }
 
 @Composable
-private fun ProtectionSection(state: SettingsState, onAntiUninstallChanged: (Boolean) -> Unit) {
+private fun ProtectionSection(
+    state: SettingsState,
+    onAntiUninstallChanged: (Boolean) -> Unit,
+    deviceAdminActive: Boolean,
+    onRemoveDeviceAdmin: () -> Unit
+) {
     SettingsGroup(title = stringResource(R.string.settings_section_protection)) {
         item { shapes ->
             SwitchSettingItem(
@@ -637,6 +673,20 @@ private fun ProtectionSection(state: SettingsState, onAntiUninstallChanged: (Boo
                 onCheckedChange = onAntiUninstallChanged,
                 accent = SettingsAccent.Secondary
             )
+        }
+        // Admin left over without anti-uninstall (granted in system settings, restored backup,
+        // older versions): it still blocks uninstalling, so offer to remove it.
+        if (deviceAdminActive && !state.antiUninstall) {
+            item { shapes ->
+                ActionSettingItem(
+                    shapes = shapes,
+                    icon = Icons.Rounded.AdminPanelSettings,
+                    title = stringResource(R.string.device_admin_leftover_title),
+                    summary = stringResource(R.string.device_admin_leftover_desc),
+                    onClick = onRemoveDeviceAdmin,
+                    accent = SettingsAccent.Secondary
+                )
+            }
         }
         item { shapes ->
             SwitchSettingItem(
@@ -769,10 +819,7 @@ private fun shareLogFile(context: Context, uri: android.net.Uri?, chooserTitle: 
     context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
 }
 
-private fun Context.hasDeviceAdmin(): Boolean {
-    val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-    return dpm.isAdminActive(ComponentName(this, DeviceAdmin::class.java))
-}
+private fun Context.hasDeviceAdmin(): Boolean = DeviceAdminController.isActive(this)
 
 private fun isBiometricAvailable(context: Context): Boolean =
     BiometricManager.from(context).canAuthenticate(
