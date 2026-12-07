@@ -1,5 +1,6 @@
 package dev.riyadm.applock.features.notifications
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
@@ -11,8 +12,12 @@ import dev.riyadm.applock.services.AppLockManager
 
 /**
  * Hides the notifications of locked apps. A listener cannot edit another app's notification, so
- * the original is dismissed and, unless "hide completely" is chosen, replaced by a redacted
- * placeholder from this app (see [HiddenNotificationPlaceholder]).
+ * the original is dismissed and, for "hide content", replaced by a redacted placeholder from this
+ * app (see [HiddenNotificationPlaceholder]). Each locked app can override the global choice.
+ *
+ * Android shows a notification (and its heads-up pop-up) before any listener hears of it, so the
+ * original is cancelled first, before anything slower happens; the placeholder then takes over the
+ * pop-up and, if the original would have made a sound, plays one in its place.
  *
  * The system only binds this service while the user has granted notification access, and it
  * unbinds itself again when the setting is off, so it costs nothing in the default configuration.
@@ -20,6 +25,7 @@ import dev.riyadm.applock.services.AppLockManager
 class LockedAppNotificationListener : NotificationListenerService() {
 
     private val recentKeys = RecentNotificationKeys()
+    private val alertClock = AlertClock()
 
     override fun onListenerConnected() {
         val repo = applicationContext.appLockRepository()
@@ -30,55 +36,93 @@ class LockedAppNotificationListener : NotificationListenerService() {
             return
         }
         recentKeys.clear()
+        alertClock.clear()
         removeStalePlaceholders()
         try {
-            activeNotifications?.forEach(::hideIfLocked)
+            // Notifications that were already there are hidden without any sound.
+            activeNotifications?.forEach { hideIfLocked(it, ranking = null, mayAlert = false) }
         } catch (e: Exception) {
             Log.w(TAG, "Could not read the active notifications", e)
         }
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null) hideIfLocked(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+        if (sbn == null) return
+        val ranking = try {
+            val r = Ranking()
+            if (rankingMap?.getRanking(sbn.key, r) == true) r else currentRanking?.let { map ->
+                Ranking().takeIf { map.getRanking(sbn.key, it) }
+            }
+        } catch (_: Exception) {
+            null
+        }
+        hideIfLocked(sbn, ranking, mayAlert = true)
     }
 
-    private fun hideIfLocked(sbn: StatusBarNotification) {
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        // Only reached on systems that never call the two-argument version.
+        if (sbn != null) hideIfLocked(sbn, ranking = null, mayAlert = true)
+    }
+
+    private fun hideIfLocked(sbn: StatusBarNotification, ranking: Ranking?, mayAlert: Boolean) {
         try {
             val repo = applicationContext.appLockRepository()
             val enabled = repo.isHideLockedNotificationsEnabled()
             val pkg = sbn.packageName ?: return
-            // Cheap checks first: this runs for every notification on the device.
+            // Cheap, in-memory checks first: this runs for every notification on the device.
             if (!enabled || pkg == packageName) return
             val locked = repo.getLockedApps()
             if (pkg !in locked) return
 
+            val notification = sbn.notification
             val withinWindow = AppLockManager.isWithinUnlockDuration(
                 pkg, repo.getUnlockTimeDuration(), System.currentTimeMillis()
             )
-            val exempt = HideNotificationsPolicy.isExempt(sbn.notification.flags, sbn.notification.category)
+            val exempt = HideNotificationsPolicy.isExempt(notification.flags, notification.category)
             if (!HideNotificationsPolicy.shouldHide(enabled, packageName, pkg, locked, withinWindow, exempt)) return
-            if (!recentKeys.markIfNew(sbn.key, sbn.postTime)) return
 
-            if (!repo.isHideLockedNotificationsMute()) {
-                // If the placeholder cannot be shown the original is still removed: privacy first.
-                HiddenNotificationPlaceholder.post(applicationContext, pkg, sbn.postTime)
-            }
+            val action = HideNotificationsPolicy.resolveAction(
+                repo.isHideLockedNotificationsMute(),
+                repo.getHideNotificationsAppModes()[pkg]
+            )
+            if (action == HideAction.SHOW) return
+
+            val seen = recentKeys.record(sbn.key, sbn.postTime)
+            if (seen == Seen.DUPLICATE) return
+
+            // Read what the system would have done before the original is gone.
+            val signals = if (mayAlert) alertSignals(notification, ranking) else null
+
+            // Privacy first: the original goes before the (slower) placeholder is built, which also
+            // takes its heads-up pop-up off the screen as early as possible.
             cancelNotification(sbn.key)
+
+            if (action == HideAction.HIDE_CONTENT) {
+                val alert = signals != null &&
+                    HideNotificationsPolicy.wouldHaveAlerted(signals, seen) &&
+                    alertClock.tryAlert(pkg, System.currentTimeMillis())
+                HiddenNotificationPlaceholder.post(applicationContext, pkg, sbn.postTime, alert)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Could not hide a notification", e)
         }
     }
 
-    /** Placeholders of apps that were unlocked for good, or all of them if the feature is off. */
-    private fun removeStalePlaceholders() {
-        val repo = applicationContext.appLockRepository()
-        val stale = HideNotificationsPolicy.stalePlaceholderPackages(
-            HiddenNotificationPlaceholder.shownPackages(this),
-            repo.getLockedApps(),
-            repo.isHideLockedNotificationsEnabled()
+    private fun alertSignals(notification: Notification, ranking: Ranking?): AlertSignals {
+        val channel = ranking?.channel
+        return AlertSignals(
+            importance = ranking?.importance,
+            matchesInterruptionFilter = ranking?.matchesInterruptionFilter() ?: true,
+            channelMakesNoise = channel?.let { it.sound != null || it.shouldVibrate() },
+            onlyAlertOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
+            isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            hasGroup = notification.group != null,
+            groupAlertBehavior = notification.groupAlertBehavior,
         )
-        HiddenNotificationPlaceholder.cancel(this, stale)
     }
+
+    /** Placeholders of apps that were unlocked for good or no longer hide content, or all if off. */
+    private fun removeStalePlaceholders() = onModesChanged(this)
 
     companion object {
         private const val TAG = "LockedAppNotifListener"
@@ -99,9 +143,24 @@ class LockedAppNotificationListener : NotificationListenerService() {
                 Log.w(TAG, "Could not request a rebind", e)
             }
         }
+
         /** Removes the placeholders (originals that were dismissed cannot be restored). */
         fun onDisabled(context: Context) {
             HiddenNotificationPlaceholder.cancelAll(context.applicationContext)
+        }
+
+        /** Drops the placeholders that the current global and per-app choices no longer want. */
+        fun onModesChanged(context: Context) {
+            val app = context.applicationContext
+            val repo = app.appLockRepository()
+            val globalMute = repo.isHideLockedNotificationsMute()
+            val modes = repo.getHideNotificationsAppModes()
+            val stale = HideNotificationsPolicy.stalePlaceholderPackages(
+                HiddenNotificationPlaceholder.shownPackages(app),
+                repo.getLockedApps(),
+                repo.isHideLockedNotificationsEnabled()
+            ) { HideNotificationsPolicy.resolveAction(globalMute, modes[it]) }
+            HiddenNotificationPlaceholder.cancel(app, stale)
         }
     }
 }
