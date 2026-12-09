@@ -191,8 +191,14 @@
                 <action android:name="dev.riyadm.applock.action.LOCK_ALL_NOW" />
                 <action android:name="dev.riyadm.applock.action.ENABLE_PROTECTION" />
                 <action android:name="dev.riyadm.applock.action.DISABLE_PROTECTION" />
+                <action android:name="dev.riyadm.applock.action.PAUSE_PROTECTION" />
             </intent-filter>
         </receiver>
+
+        <!-- End of a timed pause (alarm) and "Resume now" (notification); App Lock's own pending intents only -->
+        <receiver
+            android:name=".core.pause.PauseReceiver"
+            android:exported="false" />
 
         <service
             android:name=".core.tile.LockNowTileService"

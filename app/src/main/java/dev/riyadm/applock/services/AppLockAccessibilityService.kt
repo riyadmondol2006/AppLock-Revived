@@ -118,6 +118,8 @@ class AppLockAccessibilityService : AccessibilityService() {
         private const val EXIT_VERIFY_DELAY_MS = 1_200L
         private const val LAUNCHER_CACHE_MS = 60_000L
         private const val QUICK_SETTINGS_SCAN_DELAY_MS = 120L
+        private const val UNINSTALL_BACK_DELAY_MS = 80L
+        private val FLOATING_GUARD_KEYS = listOf(SystemComponents.QUICK_SETTINGS_KEY, SystemComponents.UNINSTALL_KEY)
         private const val MAX_PARENT_WALK = 40
 
         @Volatile
@@ -267,10 +269,11 @@ class AppLockAccessibilityService : AccessibilityService() {
 
         // Guard the admin / uninstall screens only while anti-uninstall is on, and not during the
         // short grace period after the user authenticated to turn it off.
+        var selfProtected = false
         if ((packageName == SETTINGS_PACKAGE || packageName in PACKAGE_INSTALLER_PACKAGES) &&
             config.antiUninstallEnabled && !DeviceAdminController.isDisableGraceActive()
         ) {
-            checkForDeviceAdminDeactivation(event, packageName)
+            selfProtected = checkForDeviceAdminDeactivation(event, packageName)
         }
 
         if (!config.protectEnabled || !shouldAccessibilityHandleLocking()) {
@@ -280,7 +283,10 @@ class AppLockAccessibilityService : AccessibilityService() {
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> scheduleWindowScan()
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onWindowStateChanged(event, packageName)
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                onWindowStateChanged(event, packageName)
+                if (InstallerFlows.isInstallerPackage(packageName)) maybeGuardUninstall(packageName, selfProtected)
+            }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> onWindowContentChanged(event, packageName)
         }
 
@@ -509,10 +515,10 @@ class AppLockAccessibilityService : AccessibilityService() {
                 // Going home closes the Gemini overlay / screen this lock was raised for.
                 if (hostedOverlay?.target == packageName) hostedOverlay = null
                 hostedActivityTargets.values.removeAll { it == packageName }
-                if (packageName == SystemComponents.QUICK_SETTINGS_KEY) {
-                    leaveQuickSettings()
-                } else {
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                when (packageName) {
+                    SystemComponents.QUICK_SETTINGS_KEY -> leaveQuickSettings()
+                    SystemComponents.UNINSTALL_KEY -> cancelUninstallDialog()
+                    else -> performGlobalAction(GLOBAL_ACTION_HOME)
                 }
                 mainHandler.postDelayed({
                     AppLockManager.isLockScreenShown.set(false)
@@ -525,9 +531,9 @@ class AppLockAccessibilityService : AccessibilityService() {
     /** If going home after "close" didn't work, the app is still focused: lock it again. */
     private fun verifyLeftAfterExit(packageName: String) {
         try {
-            if (packageName == SystemComponents.QUICK_SETTINGS_KEY) {
-                quickSettingsProbe.invalidate()
-                if (SystemComponents.QUICK_SETTINGS_KEY in visibleWindows().floatingPackages) {
+            if (packageName == SystemComponents.QUICK_SETTINGS_KEY || packageName == SystemComponents.UNINSTALL_KEY) {
+                if (packageName == SystemComponents.QUICK_SETTINGS_KEY) quickSettingsProbe.invalidate()
+                if (packageName in visibleWindows().floatingPackages) {
                     exitedPackages.remove(packageName)
                     maybeLock(packageName)
                 }
@@ -563,11 +569,48 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Guards that live in floating windows rather than app windows: the quick settings tiles and a
-     * Gemini overlay drawn over another app. They stay "on screen" while that window is.
+     * "Close" on the uninstall lock: Back cancels the installer's dialog, leaving the user where
+     * they started (App info, the launcher). The overlay holds input focus and swallows Back, so
+     * it hands focus to the dialog first; it keeps covering it until it goes away.
+     */
+    private fun cancelUninstallDialog() {
+        overlayManager?.releaseFocus()
+        mainHandler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, UNINSTALL_BACK_DELAY_MS)
+    }
+
+    // --- Uninstall guard ("ask before uninstalling any app") ----------------------------------
+
+    /** Whether the installer window of [installerPackage] is an uninstall dialog that must ask first. */
+    private fun isGuardedUninstall(installerPackage: String, selfProtected: Boolean = false): Boolean =
+        InstallerFlows.shouldGuardUninstall(
+            guardEnabled = config.isSystemComponentLocked(SystemComponents.UNINSTALL_KEY),
+            windowPackage = installerPackage,
+            lastInstallerActivity = lastInstallerActivity,
+            installerLocked = installerPackage in config.lockedApps(),
+            blockedBySelfProtection = selfProtected
+        )
+
+    /**
+     * An installer window changed: cover an uninstall confirmation (any app, from App info, the
+     * launcher or another app) with the lock. A lock already on screen for something else stays.
+     */
+    private fun maybeGuardUninstall(installerPackage: String, selfProtected: Boolean) {
+        val key = SystemComponents.UNINSTALL_KEY
+        if (!isGuardedUninstall(installerPackage, selfProtected)) return
+        if (key in exitedPackages || handleDeviceLocked()) return
+        val overlay = overlayPackage
+        if (overlay != null && overlay != key) return
+        maybeLock(key)
+    }
+
+    /**
+     * Guards that live in floating windows rather than app windows: the quick settings tiles, the
+     * uninstall dialog and a Gemini overlay drawn over another app. They stay "on screen" while
+     * that window is.
      */
     private fun isFloatingGuardOnScreen(packageName: String, snapshot: WindowSnapshot): Boolean =
-        (packageName == SystemComponents.QUICK_SETTINGS_KEY || packageName == hostedOverlay?.target) &&
+        (packageName == SystemComponents.QUICK_SETTINGS_KEY || packageName == SystemComponents.UNINSTALL_KEY ||
+                packageName == hostedOverlay?.target) &&
                 packageName in snapshot.floatingPackages
 
     // --- Hosted apps (Gemini inside the Google app) -------------------------------------------
@@ -741,9 +784,13 @@ class AppLockAccessibilityService : AccessibilityService() {
                 return
             }
 
-            // Once the tiles are gone, closing the quick settings lock must not keep suppressing the next one.
+            // Once the tiles / the uninstall dialog are gone, closing their lock must not keep
+            // suppressing the next one.
             if (SystemComponents.QUICK_SETTINGS_KEY !in snapshot.floatingPackages) {
                 exitedPackages.remove(SystemComponents.QUICK_SETTINGS_KEY)
+            }
+            if (SystemComponents.UNINSTALL_KEY !in snapshot.floatingPackages) {
+                exitedPackages.remove(SystemComponents.UNINSTALL_KEY)
             }
 
             val foreground = lastForegroundPackage
@@ -777,10 +824,11 @@ class AppLockAccessibilityService : AccessibilityService() {
                         break
                     }
                 }
-                // Nothing else to protect on screen: guard the quick settings tiles, if they are up.
-                val qsKey = SystemComponents.QUICK_SETTINGS_KEY
-                if (!locked && qsKey in snapshot.floatingPackages && qsKey !in exitedPackages) {
-                    maybeLock(qsKey)
+                // Nothing else to protect on screen: guard the quick settings tiles or an uninstall
+                // dialog, if one is up.
+                for (key in FLOATING_GUARD_KEYS) {
+                    if (locked) break
+                    if (key in snapshot.floatingPackages && key !in exitedPackages) locked = maybeLock(key)
                 }
             } else if (overlayPackage != null) {
                 // Re-show after a cancelled biometric prompt; no-op while it is already visible.
@@ -842,6 +890,13 @@ class AppLockAccessibilityService : AccessibilityService() {
                     !sawOverlayWindow -> hostedOverlay = null
                 }
             }
+            // The uninstall guard isn't a package either: it stands for the installer's uninstall
+            // dialog while that is on screen.
+            if (lastInstallerActivity != null && config.lockUninstall) {
+                appPackages.firstOrNull(InstallerFlows::isInstallerPackage)
+                    ?.takeIf { isGuardedUninstall(it) }
+                    ?.let { floating.add(SystemComponents.UNINSTALL_KEY) }
+            }
             if (config.isSystemComponentLocked(SystemComponents.QUICK_SETTINGS_KEY)) {
                 // The quick settings guard is not a package: a pseudo package stands in for it
                 // so that the unlock and overlay bookkeeping works the same way as for apps.
@@ -892,16 +947,22 @@ class AppLockAccessibilityService : AccessibilityService() {
                 types and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0
     }
 
-    private fun checkForDeviceAdminDeactivation(event: AccessibilityEvent, packageName: String) {
+    /** Returns true when the event was an attempt to remove App Lock and is being blocked. */
+    private fun checkForDeviceAdminDeactivation(event: AccessibilityEvent, packageName: String): Boolean {
         if (isDeactivationAttempt(event, packageName)) {
             Log.d(TAG, "Blocking accessibility service deactivation")
+            // The uninstall lock must not sit on top: Back has to reach the dialog to close it.
+            // Window scans mustn't raise it again while that dialog is still going away.
+            if (config.lockUninstall) exitedPackages.add(SystemComponents.UNINSTALL_KEY)
+            if (overlayPackage == SystemComponents.UNINSTALL_KEY) dismissOverlay()
             blockDeactivationAttempt()
-            return
+            return true
         }
 
         if (packageName == SETTINGS_PACKAGE && isDeviceAdminPage(event)) {
             blockDeviceAdminDeactivation()
         }
+        return false
     }
 
     private fun mentionsThisApp(event: AccessibilityEvent): Boolean {

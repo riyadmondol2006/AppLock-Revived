@@ -396,6 +396,17 @@ class LockScreenOverlayManager(private val context: Context) :
         }, EXIT_REMOVE_DELAY_MS)
     }
 
+    /**
+     * Lets a key event the service injects (Back, to cancel a dialog after "Close") reach the
+     * window below, while the overlay keeps covering it until it is removed.
+     */
+    fun releaseFocus() {
+        val root = rootView ?: return
+        val params = layoutParams ?: return
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        updateLayout(root, params)
+    }
+
     fun removeOverlay() {
         mainHandler.removeCallbacks(biometricWatchdog)
         if (biometricToken != 0L) {

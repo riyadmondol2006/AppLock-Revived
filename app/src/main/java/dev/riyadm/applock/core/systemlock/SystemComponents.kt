@@ -10,12 +10,17 @@ import android.content.Intent
  *  - the system **pickers** (photo picker, file picker): real packages, so the existing lock
  *    machinery of every backend treats them like any other locked app;
  *  - the **quick settings** panel: not a package at all. It is represented by [QUICK_SETTINGS_KEY],
- *    a pseudo package name that only the accessibility backend can raise and unlock.
+ *    a pseudo package name that only the accessibility backend can raise and unlock;
+ *  - the Package installer's **uninstall confirmation**, for any app: represented by
+ *    [UNINSTALL_KEY], also accessibility only (see [InstallerFlows.shouldGuardUninstall]).
  */
 object SystemComponents {
 
     /** Pseudo package the lock overlay, unlock state and unlock history use for the quick settings guard. */
     const val QUICK_SETTINGS_KEY = "applock.system.quick_settings"
+
+    /** Pseudo package for "ask before uninstalling any app" (the installer's uninstall dialog). */
+    const val UNINSTALL_KEY = "applock.system.uninstall"
 
     const val SYSTEMUI_PACKAGE = "com.android.systemui"
     const val SETTINGS_PACKAGE = "com.android.settings"
@@ -64,19 +69,22 @@ object SystemComponents {
     fun isPickerAction(action: String?): Boolean = action != null && action in PICKER_ACTIONS
 
     /** True for the pseudo packages, which have no installed app, label or icon. */
-    fun isPseudoPackage(packageName: String): Boolean = packageName == QUICK_SETTINGS_KEY
+    fun isPseudoPackage(packageName: String): Boolean =
+        packageName == QUICK_SETTINGS_KEY || packageName == UNINSTALL_KEY
 
     /**
      * Whether [packageName] is locked because of a system-component setting. The quick settings
-     * guard also needs the accessibility backend, which is the only one that can see the panel.
+     * and uninstall guards also need the accessibility backend, the only one that can see them.
      */
     fun isGuarded(
         packageName: String,
         lockPickers: Boolean,
         lockQuickSettings: Boolean,
         accessibilityBackend: Boolean,
+        lockUninstall: Boolean = false,
     ): Boolean = when {
         packageName == QUICK_SETTINGS_KEY -> lockQuickSettings && accessibilityBackend
+        packageName == UNINSTALL_KEY -> lockUninstall && accessibilityBackend
         else -> lockPickers && isPickerPackage(packageName)
     }
 

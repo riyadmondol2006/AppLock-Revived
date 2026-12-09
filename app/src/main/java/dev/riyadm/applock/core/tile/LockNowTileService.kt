@@ -2,22 +2,28 @@ package dev.riyadm.applock.core.tile
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.text.format.DateFormat
 import android.util.Log
 import android.widget.Toast
 import dev.riyadm.applock.MainActivity
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.services.AppLockManager
+import java.util.Date
 
 /**
  * "Lock all now" Quick Settings tile. Forgets every temporary unlock so each locked app asks for
  * authentication again. It can only ever make things stricter: it never turns protection off.
- * When protection is off, tapping it opens the app (which asks for the credential).
+ * When protection is off, tapping it opens the app (which asks for the credential). While a timed
+ * pause runs, tapping it ends the pause and locks everything: that only makes things stricter too.
  */
 class LockNowTileService : TileService() {
 
@@ -29,6 +35,16 @@ class LockNowTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val repository = applicationContext.appLockRepository()
+        if (repository.isProtectEnabled() && ProtectionPause.isPaused(this)) {
+            ProtectionPause.resume(this)
+            AppLockManager.lockAllNow(closeApps = true)
+            try {
+                Toast.makeText(this, R.string.pause_resumed, Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+            }
+            updateTile()
+            return
+        }
         if (!repository.isProtectEnabled()) {
             if (isLocked) {
                 unlockAndRun { openApp() }
@@ -49,14 +65,19 @@ class LockNowTileService : TileService() {
     private fun updateTile() {
         val tile = qsTile ?: return
         val protectEnabled = applicationContext.appLockRepository().isProtectEnabled()
-        tile.state = if (protectEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        val pauseRemaining = if (protectEnabled) ProtectionPause.remainingMs(this) else 0L
+        tile.state = if (protectEnabled && pauseRemaining == 0L) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.tile_lock_now_label)
         tile.icon = Icon.createWithResource(this, R.drawable.baseline_shield_24)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = getString(
-                if (protectEnabled) R.string.tile_lock_now_subtitle_active
-                else R.string.tile_lock_now_subtitle_inactive
-            )
+            tile.subtitle = when {
+                pauseRemaining > 0L -> getString(
+                    R.string.tile_lock_now_subtitle_paused,
+                    DateFormat.getTimeFormat(this).format(Date(System.currentTimeMillis() + pauseRemaining))
+                )
+                protectEnabled -> getString(R.string.tile_lock_now_subtitle_active)
+                else -> getString(R.string.tile_lock_now_subtitle_inactive)
+            }
         }
         tile.updateTile()
     }
@@ -83,7 +104,15 @@ class LockNowTileService : TileService() {
         }
     }
 
-    private companion object {
-        const val TAG = "LockNowTileService"
+    companion object {
+        private const val TAG = "LockNowTileService"
+
+        /** Asks the system to refresh the tile, e.g. when a timed pause starts or ends. */
+        fun requestUpdate(context: Context) {
+            try {
+                requestListeningState(context, ComponentName(context, LockNowTileService::class.java))
+            } catch (_: Exception) {
+            }
+        }
     }
 }

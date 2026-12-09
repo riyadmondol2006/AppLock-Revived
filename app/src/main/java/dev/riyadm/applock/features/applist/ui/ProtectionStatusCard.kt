@@ -128,6 +128,8 @@ fun ProtectionStatusCard(
     onFix: () -> Unit,
     onFixAntiUninstall: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Extra controls at the bottom of the card (timed pause). */
+    footer: @Composable () -> Unit = {},
 ) {
     val state = status.state
     val trustedNetwork by TrustedNetworkMonitor.status.collectAsStateWithLifecycle()
@@ -239,6 +241,7 @@ fun ProtectionStatusCard(
                     AntiUninstallIssueRow(permission, onFixAntiUninstall)
                 }
             }
+            footer()
         }
     }
 }
