@@ -142,7 +142,11 @@ fun ProtectionStatusCard(
     val state = status.state
     val trustedNetwork by TrustedNetworkMonitor.status.collectAsStateWithLifecycle()
     val relaxedSsid = trustedNetwork.relaxedSsid.takeIf { state == State.ACTIVE }
-    val style = if (relaxedSsid != null) relaxedStyle() else statusStyle(state)
+    // A trusted Bluetooth device relaxes locking on its own; Wi-Fi is named first when both do.
+    val relaxedDevice = trustedNetwork.bluetooth.relaxedDeviceName
+        .takeIf { state == State.ACTIVE && relaxedSsid == null }
+    val relaxed = relaxedSsid != null || relaxedDevice != null
+    val style = if (relaxed) relaxedStyle() else statusStyle(state)
     val motion = MaterialTheme.motionScheme
     val container by animateColorAsState(style.container, motion.defaultEffectsSpec(), label = "container")
     val cardShape = MaterialTheme.shapes.extraLarge
@@ -152,7 +156,7 @@ fun ProtectionStatusCard(
     val backendLabel = stringResource(status.backend.labelRes())
     val lockedText = pluralStringResource(R.plurals.applist_locked_count, lockedCount, lockedCount)
     val title = when (state) {
-        State.ACTIVE if relaxedSsid != null -> stringResource(R.string.trusted_status_relaxed_title)
+        State.ACTIVE if relaxed -> stringResource(R.string.trusted_status_relaxed_title)
         State.ACTIVE -> stringResource(R.string.applist_status_active_title)
         State.PAUSED -> stringResource(R.string.applist_status_paused_title)
         State.NEEDS_SETUP -> stringResource(R.string.applist_status_setup_title)
@@ -161,6 +165,8 @@ fun ProtectionStatusCard(
     }
     val description = when (state) {
         State.ACTIVE if relaxedSsid != null -> stringResource(R.string.trusted_status_relaxed_desc, relaxedSsid)
+        State.ACTIVE if relaxedDevice != null ->
+            stringResource(R.string.trusted_status_relaxed_bluetooth_desc, relaxedDevice)
         State.ACTIVE -> stringResource(R.string.applist_status_active_desc, lockedText, backendLabel)
         State.PAUSED -> stringResource(R.string.applist_status_paused_desc)
         State.NEEDS_SETUP -> stringResource(

@@ -131,4 +131,5 @@
         <item quantity="other">On · %d devices</item>
     </plurals>
     <string name="bluetooth_settings_summary_relaxed">%1$s · Relaxed near “%2$s”</string>
+    <string name="trusted_status_relaxed_bluetooth_desc">Connected to trusted Bluetooth device “%1$s”. Apps lock again as soon as it disconnects</string>
 </resources>
