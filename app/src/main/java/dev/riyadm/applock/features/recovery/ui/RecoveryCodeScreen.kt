@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.utils.appLockRepository
@@ -73,7 +74,7 @@ fun RecoveryCodeScreen(navController: NavController) {
                 title = stringResource(R.string.recovery_reauth_title),
                 subtitle = stringResource(R.string.recovery_reauth_subtitle),
                 fallbackIcon = Icons.Rounded.Key,
-                onClose = { navController.popBackStack() },
+                onClose = dropUnlessResumed { navController.popBackStack() },
                 closeIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                 closeContentDescription = stringResource(R.string.intro_back),
                 onSuccess = {
@@ -111,7 +112,7 @@ fun RecoveryCodeScreen(navController: NavController) {
     ) { innerPadding ->
         RecoveryCodePanel(
             code = code,
-            onSaved = {
+            onSaved = dropUnlessResumed {
                 holder.code = null
                 navController.popBackStack()
             },

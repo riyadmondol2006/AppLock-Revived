@@ -172,7 +172,17 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleOnResume(navController: NavHostController) {
-        val currentRoute = navController.currentDestination?.route ?: return
+        val currentRoute = navController.currentDestination?.route
+        if (currentRoute == null) {
+            // Nothing left on the back stack (e.g. a screen popped once too often): show the lock
+            // screen instead of an empty window that only a force-stop would clear.
+            if (isCredentialSet()) {
+                runCatching {
+                    navController.navigate(Screen.PasswordOverlay.route) { launchSingleTop = true }
+                }
+            }
+            return
+        }
 
         // The recovery code screen asks for a secret itself and shows nothing protected; keeping
         // it on resume lets the code be fetched from a password manager in another app.

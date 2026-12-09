@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import dev.riyadm.appintro.MorphingHero
 import dev.riyadm.applock.R
@@ -89,6 +90,8 @@ private const val MAX_INPUT_LENGTH = 40
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RecoveryEntryScreen(navController: NavController, onRecovered: () -> Unit) {
+    // Ignore taps once the screen is leaving: a double tap must never pop the lock screen below it.
+    val onBack = dropUnlessResumed { navController.popBackStack() }
     val context = LocalContext.current
     val repository = remember { context.appLockRepository() }
     val haptics = rememberAppHaptics()
@@ -176,7 +179,7 @@ fun RecoveryEntryScreen(navController: NavController, onRecovered: () -> Unit) {
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.intro_back)
