@@ -60,7 +60,9 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 - Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off
 - Lock newly installed apps automatically
 - "Lock all now" Quick Settings tile, and optionally close locked apps when the screen turns off
-- Anti-uninstall protection (device admin) with a safe recovery path
+- Anti-uninstall protection (device admin) with a safe recovery path, plus "ask before uninstalling any app"
+- Profile schedules, network profiles and trusted Bluetooth devices
+- Pause protection for a few minutes, with automatic resume
 - Trigger exclusions (apps that never trigger a lock, such as keyboards)
 
 **Security**
@@ -68,7 +70,9 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 - Brute-force protection: input is blocked after repeated wrong attempts, and the cooldown doubles each time
 - **Intruder selfie** (opt-in): a front-camera photo after wrong attempts, stored only on the device and deleted
   automatically
-- Scrambled PIN keypad option against shoulder-surfing
+- Scrambled PIN keypad and invisible pattern options against shoulder-surfing
+- Offline recovery code if you forget your PIN, pattern or password
+- Protection watchdog: falls back to another detection method and warns you when protection stops
 - Screenshots and screen recording blocked on lock screens (`FLAG_SECURE`)
 - Credentials hashed with PBKDF2-HMAC-SHA256, with automatic upgrade of older formats and unit tests for every
   upgrade path
@@ -95,6 +99,34 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.2
+
+- **Recovery code for a forgotten PIN, pattern or password:** a 16-character code is shown once when you set up
+  your lock. "Forgot PIN?" on App Lock's own lock screen lets you set a new one; wrong codes count as failed
+  attempts, and the code is never included in backups.
+- **Protection watchdog:** if the chosen detection method stops (for example Shizuku dies or the accessibility
+  service is turned off), another available method takes over and you get a notification. If nothing can lock,
+  "Protection is off" tells you right away.
+- **Pause protection for a while:** pause for 5, 15, 30 or 60 minutes from the status card, with a "Resume now"
+  notification. Protection always comes back on by itself, and a reboot ends the pause.
+- **Ask before uninstalling any app:** the uninstall confirmation for any app shows the lock screen first, without
+  Shizuku (Accessibility method).
+- **Profile schedules:** switch lock profiles by day and time, alongside network profiles.
+- **Trusted Bluetooth devices:** relax locking while a paired watch, car or headset is connected over an encrypted
+  link. App Lock itself and two-step apps still always lock.
+- **Invisible pattern:** hide the pattern path on lock screens.
+
+## What's new in 3.1.2 and 3.1.3
+
+- **Settings in categories** instead of one long page.
+- **Network profiles:** switch lock profile by Wi-Fi network, with a default for all other networks.
+- **Hide notifications of locked apps,** with sound and pop-up kept and per-app modes.
+- **Lock system components:** the system photo/file picker and the quick-settings toggles.
+- **Per-app relock rules,** and the relock countdown now starts when you leave an app, not when you unlock it.
+- **Gemini locks properly** (it runs inside the Google app), and system apps such as Package installer can be locked.
+- **Anti-uninstall can be turned off from the app,** which also removes the device admin.
+- **Reliable haptics** through the system vibrator.
 
 ## What's new in 3.1.1
 
