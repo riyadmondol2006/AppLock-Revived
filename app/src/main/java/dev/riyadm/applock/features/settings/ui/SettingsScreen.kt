@@ -219,7 +219,9 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
 
         SettingsCategory.Automation -> {
             item(key = "trusted", contentType = "section") {
-                TrustedNetworksSection(onOpenTrustedNetworks = { c.navController.navigate(Screen.TrustedNetworks.route) })
+                TrustedNetworksSection(onOpenTrustedNetworks = { tab ->
+                    c.navController.navigate(tab?.let { Screen.TrustedNetworks.route(it) } ?: Screen.TrustedNetworks.route)
+                })
             }
         }
 

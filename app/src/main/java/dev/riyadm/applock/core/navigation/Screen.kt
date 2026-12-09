@@ -18,7 +18,12 @@ sealed class Screen(val route: String) {
     object AntiUninstall: Screen("anti_uninstall")
     object UnlockHistory : Screen("unlock_history")
     object Profiles : Screen("profiles")
-    object TrustedNetworks : Screen("trusted_networks")
+    /** Opens on the Wi-Fi tab; [route] with a tab id opens another one. */
+    object TrustedNetworks : Screen("trusted_networks") {
+        const val ARG_TAB = "tab"
+        val pattern = "trusted_networks?$ARG_TAB={$ARG_TAB}"
+        fun route(tab: String) = "trusted_networks?$ARG_TAB=$tab"
+    }
     object IntruderPhotos : Screen("intruder_photos")
     object HideNotificationsApps : Screen("hide_notifications_apps")
 }

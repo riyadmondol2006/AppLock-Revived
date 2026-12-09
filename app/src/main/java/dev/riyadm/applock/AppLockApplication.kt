@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import dev.riyadm.applock.core.schedule.ScheduleProfileSwitcher
 import dev.riyadm.applock.core.update.UpdateCheckJobService
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.data.repository.AppLockRepository
@@ -27,6 +28,8 @@ class AppLockApplication : Application() {
         initializeComponents()
         dev.riyadm.applock.features.hardening.Hardening.onAppCreate(this)
         UpdateCheckJobService.sync(this, appLockRepository.isUpdateCheckEnabled())
+        // A force stop clears alarms without telling the app: catch up and re-arm on every start.
+        ScheduleProfileSwitcher.syncSoon(this)
 
         LogUtils.initialize(this)
         LogUtils.setLoggingEnabled(appLockRepository.isLoggingEnabled())

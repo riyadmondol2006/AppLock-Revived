@@ -68,9 +68,18 @@ class NetworkProfileSettings(context: Context) {
     /** The connection a profile was last applied for, so a manual switch isn't undone. */
     fun getLastKey(): String? = prefs.getString(KEY_LAST, null)
 
-    fun setLastKey(key: String?) = prefs.edit(commit = true) {
+    /**
+     * Remembers the handled connection and, when it was a linked network, its profile. Schedules
+     * read the latter when the connection can't be read at the moment a window starts.
+     */
+    fun setLastKey(key: String?, linkedProfileId: String? = null) = prefs.edit(commit = true) {
         if (key == null) remove(KEY_LAST) else putString(KEY_LAST, key)
+        if (key == null || linkedProfileId == null) remove(KEY_LAST_LINKED) else putString(KEY_LAST_LINKED, linkedProfileId)
     }
+
+    /** The linked network's profile at the last handled connection, or null if it wasn't linked. */
+    fun getLastLinkedProfileId(): String? =
+        if (prefs.contains(KEY_LAST)) prefs.getString(KEY_LAST_LINKED, null)?.takeIf { it.isNotEmpty() } else null
 
     private fun save(rules: List<NetworkProfileRule>) {
         val array = JSONArray()
@@ -96,6 +105,7 @@ class NetworkProfileSettings(context: Context) {
         const val KEY_RULES = "network_profiles_rules"
         const val KEY_DEFAULT = "network_profiles_default"
         private const val KEY_LAST = "network_profiles_last"
+        private const val KEY_LAST_LINKED = "network_profiles_last_linked"
 
         /** Changes to these keys make the monitor look at the connection again. */
         val WATCHED_KEYS = setOf(KEY_ENABLED, KEY_RULES, KEY_DEFAULT)
