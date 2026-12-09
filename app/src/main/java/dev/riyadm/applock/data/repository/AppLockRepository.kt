@@ -70,6 +70,16 @@ class AppLockRepository(private val context: Context) {
     fun validatePattern(inputPattern: String): Boolean =
         preferencesRepository.validatePattern(inputPattern)
 
+    // Recovery code for a forgotten credential
+    fun hasRecoveryCode(): Boolean = preferencesRepository.hasRecoveryCode()
+
+    /** Creates a new recovery code (invalidating the old one) and returns it for one-time display. */
+    fun createRecoveryCode(): String = preferencesRepository.createRecoveryCode()
+    fun verifyRecoveryCode(input: String): Boolean = preferencesRepository.verifyRecoveryCode(input)
+    fun isRecoveryPromptDismissed(): Boolean = preferencesRepository.isRecoveryPromptDismissed()
+    fun setRecoveryPromptDismissed(dismissed: Boolean) =
+        preferencesRepository.setRecoveryPromptDismissed(dismissed)
+
     fun setLockType(lockType: String) = preferencesRepository.setLockType(lockType)
     fun getLockType(): String = preferencesRepository.getLockType()
 
@@ -163,6 +173,10 @@ class AppLockRepository(private val context: Context) {
     fun isScrambleKeypadEnabled(): Boolean = preferencesRepository.isScrambleKeypadEnabled()
     fun setScrambleKeypadEnabled(enabled: Boolean) =
         preferencesRepository.setScrambleKeypadEnabled(enabled)
+
+    fun isInvisiblePatternEnabled(): Boolean = preferencesRepository.isInvisiblePatternEnabled()
+    fun setInvisiblePatternEnabled(enabled: Boolean) =
+        preferencesRepository.setInvisiblePatternEnabled(enabled)
 
     fun isBiometricAutoPromptEnabled(): Boolean =
         preferencesRepository.isBiometricAutoPromptEnabled()

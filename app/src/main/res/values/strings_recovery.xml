@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Recovery code: shown once after it is created -->
+    <string name="recovery_show_title">Save your recovery code</string>
+    <string name="recovery_show_desc">If you forget your PIN, pattern or password, this code lets you set a new one. It is shown only this once and is not included in backups.</string>
+    <string name="recovery_show_tip">Keep it somewhere other than this phone, like a password manager or on paper.</string>
+    <string name="recovery_code_cd">Recovery code %1$s</string>
+    <string name="recovery_copy">Copy</string>
+    <string name="recovery_copied">Recovery code copied</string>
+    <string name="recovery_saved_button">I saved it</string>
+    <string name="recovery_confirm_saved_toast">Save the code, then tap \"I saved it\"</string>
+
+    <!-- Entry point on App Lock's own lock screen -->
+    <string name="recovery_forgot_pin">Forgot PIN?</string>
+    <string name="recovery_forgot_pattern">Forgot pattern?</string>
+    <string name="recovery_forgot_password">Forgot password?</string>
+
+    <!-- Entering a recovery code -->
+    <string name="recovery_enter_screen_title">Recover access</string>
+    <string name="recovery_enter_title">Enter your recovery code</string>
+    <string name="recovery_enter_desc">Enter the 16-character recovery code you saved. Spaces, dashes and upper or lower case don\'t matter.</string>
+    <string name="recovery_enter_field_label">Recovery code</string>
+    <string name="recovery_enter_button">Continue</string>
+    <string name="recovery_enter_malformed">A recovery code has 16 letters and digits, like ABCD-EFGH-JKMN-PQRS</string>
+    <string name="recovery_enter_wrong">That code isn\'t right. Wrong codes count as failed unlock attempts.</string>
+    <string name="recovery_enter_none">No recovery code has been set up on this device</string>
+
+    <!-- Choosing a new credential after recovery -->
+    <string name="recovery_reset_title">Set a new lock</string>
+    <string name="recovery_reset_done_toast">Lock reset. Your old recovery code no longer works.</string>
+
+    <!-- Settings and prompt for users without a code -->
+    <string name="recovery_settings_title">Recovery code</string>
+    <string name="recovery_settings_desc_set">Set up. Create a new code if you lost it; the old one stops working.</string>
+    <string name="recovery_settings_desc_missing">Not set up. Create one in case you forget your PIN, pattern or password.</string>
+    <string name="recovery_reauth_title">New recovery code</string>
+    <string name="recovery_reauth_subtitle">Confirm it\'s you to create a new recovery code. The old code will stop working.</string>
+    <string name="recovery_prompt_title">Create a recovery code</string>
+    <string name="recovery_prompt_desc">If you forget your PIN, pattern or password, a recovery code is the only way back in without reinstalling.</string>
+    <string name="recovery_prompt_create">Create</string>
+    <string name="recovery_prompt_dismiss">Not now</string>
+
+    <!-- Unlock history -->
+    <string name="recovery_history_method">recovery code</string>
+
+    <!-- Invisible pattern -->
+    <string name="settings_invisible_pattern_title">Invisible pattern</string>
+    <string name="settings_invisible_pattern_desc">Don\'t draw the path or highlight dots while you unlock, so others can\'t follow your pattern</string>
+    <string name="settings_invisible_pattern_desc_pattern_only">Only available with a pattern lock</string>
+</resources>

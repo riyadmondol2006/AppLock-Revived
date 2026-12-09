@@ -38,6 +38,10 @@ import dev.riyadm.applock.features.intruder.ui.IntruderPhotosScreen
 import dev.riyadm.applock.features.lockscreen.ui.LockScreen
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenSpec
 import dev.riyadm.applock.features.lockscreen.ui.buildBiometricPromptInfo
+import dev.riyadm.applock.features.recovery.ui.RecoveryCodeScreen
+import dev.riyadm.applock.features.recovery.ui.RecoveryEntryScreen
+import dev.riyadm.applock.features.setpassword.ui.CredentialSetupScreen
+import dev.riyadm.applock.features.setpassword.ui.LockKind
 import dev.riyadm.applock.features.setpassword.ui.AlphanumericSetPasswordScreen
 import dev.riyadm.applock.features.setpassword.ui.PatternSetPasswordScreen
 import dev.riyadm.applock.features.setpassword.ui.SetPasswordScreen
@@ -139,6 +143,31 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         composable(Screen.HideNotificationsApps.route) {
             HideNotificationsAppsScreen(navController)
         }
+
+        composable(Screen.RecoverCredential.route) {
+            RecoveryEntryScreen(
+                navController = navController,
+                onRecovered = {
+                    // Back from the reset screen returns to the lock screen, never past it.
+                    navController.navigate(Screen.ResetCredential.route) {
+                        popUpTo(Screen.RecoverCredential.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Screen.ResetCredential.route) {
+            CredentialSetupScreen(
+                navController = navController,
+                isFirstTimeSetup = false,
+                initialKind = LockKind.fromPref(application.appLockRepository.getLockType()),
+                recovery = true
+            )
+        }
+
+        composable(Screen.RecoveryCode.route) {
+            RecoveryCodeScreen(navController)
+        }
     }
 }
 
@@ -171,6 +200,15 @@ private fun InAppLockScreen(navController: NavHostController) {
     val onBiometric = remember(activity, gate) {
         { showInAppBiometricPrompt(activity, repository, gate, onSuccess) }
     }
+    // Only App Lock's own lock screen offers recovery; other apps' lock screens never do.
+    val hasRecoveryCode = remember { repository.hasRecoveryCode() }
+    val onForgotCredential = remember(navController) {
+        {
+            if (navController.currentDestination?.route == Screen.PasswordOverlay.route) {
+                navController.navigate(Screen.RecoverCredential.route) { launchSingleTop = true }
+            }
+        }
+    }
 
     // Back on the lock screen leaves the app; it must never pop to the protected screens.
     BackHandler { activity.finish() }
@@ -191,6 +229,7 @@ private fun InAppLockScreen(navController: NavHostController) {
             showBiometric = biometricUsable,
             onBiometric = onBiometric,
             gate = gate,
+            onForgotCredential = onForgotCredential.takeIf { hasRecoveryCode },
             onSuccess = onSuccess
         )
     )

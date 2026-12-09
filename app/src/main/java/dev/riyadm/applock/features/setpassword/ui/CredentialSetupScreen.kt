@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import dev.riyadm.appintro.MorphingHero
@@ -106,6 +107,9 @@ import dev.riyadm.applock.data.repository.UnlockLogRepository
 import dev.riyadm.applock.features.lockscreen.ui.PatternPad
 import dev.riyadm.applock.features.lockscreen.ui.PatternPadState
 import dev.riyadm.applock.features.lockscreen.ui.rememberPatternMaxSize
+import dev.riyadm.applock.features.recovery.domain.RecoveryGrant
+import dev.riyadm.applock.features.recovery.ui.RecoveryCodeHolder
+import dev.riyadm.applock.features.recovery.ui.RecoveryCodePanel
 import dev.riyadm.applock.ui.components.PinDots
 import dev.riyadm.applock.ui.components.PinKeypad
 import dev.riyadm.applock.ui.components.SecureWindowEffect
@@ -127,13 +131,17 @@ private const val MAX_PASSWORD_LENGTH = 64
  * When changing ([isFirstTimeSetup] = false) the current credential is verified first. The lock
  * type can then be switched in place, so the verified state can never be bypassed by navigating
  * to another setup route.
+ *
+ * With [recovery], the verify step is skipped while a correct recovery code was entered moments
+ * ago ([RecoveryGrant]). First-time setup and recovery end by showing a new recovery code once.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CredentialSetupScreen(
     navController: NavController,
     isFirstTimeSetup: Boolean,
-    initialKind: LockKind
+    initialKind: LockKind,
+    recovery: Boolean = false
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -142,7 +150,10 @@ fun CredentialSetupScreen(
     val scope = rememberCoroutineScope()
 
     val verifyKind = remember { LockKind.fromPref(repository.getLockType()) }
-    var step by remember { mutableStateOf(if (isFirstTimeSetup) SetupStep.CREATE else SetupStep.VERIFY) }
+    val recovering = remember { recovery && RecoveryGrant.isActive() }
+    var step by remember {
+        mutableStateOf(if (isFirstTimeSetup || recovering) SetupStep.CREATE else SetupStep.VERIFY)
+    }
     var kind by remember { mutableStateOf(if (isFirstTimeSetup) initialKind else verifyKind) }
     var firstEntry by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
@@ -153,6 +164,10 @@ fun CredentialSetupScreen(
     var finished by remember { mutableStateOf(false) }
     val ownRoute = remember { navController.currentBackStackEntry?.destination?.route }
     val currentEntry by navController.currentBackStackEntryAsState()
+    // A new recovery code waiting to be shown; kept in memory with this screen's entry.
+    val recoveryHolder: RecoveryCodeHolder = viewModel()
+    val pendingCode = recoveryHolder.code
+    val invisiblePattern = remember { repository.isInvisiblePatternEnabled() }
 
     SecureWindowEffect()
 
@@ -160,7 +175,8 @@ fun CredentialSetupScreen(
     // while the credential was being hashed is never popped without authentication.
     LaunchedEffect(finished, currentEntry?.destination?.route) {
         if (!finished || currentEntry?.destination?.route != ownRoute) return@LaunchedEffect
-        if (isFirstTimeSetup) {
+        // After a recovery the lock screens below are left behind: the new credential was just set.
+        if (isFirstTimeSetup || recovery) {
             navController.navigate(Screen.Main.route) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
@@ -198,23 +214,35 @@ fun CredentialSetupScreen(
     fun complete() {
         val chosen = kind
         val credential = firstEntry
+        val issueRecoveryCode = isFirstTimeSetup || recovering
         busy = true
         scope.launch {
-            withContext(Dispatchers.Default) {
+            val newCode = withContext(Dispatchers.Default) {
                 // Credential first: if the process dies in between, the old lock type
                 // still matches a stored credential instead of locking the user out.
                 if (chosen == LockKind.PATTERN) repository.setPattern(credential)
                 else repository.setPassword(credential)
                 repository.setLockType(chosen.prefValue)
+                // Replacing the code also invalidates the one used for this recovery.
+                if (issueRecoveryCode) repository.createRecoveryCode() else null
             }
+            if (recovering) RecoveryGrant.clear()
             haptics.confirm()
             Toast.makeText(
                 context,
                 context.getString(R.string.password_set_successfully_toast),
                 Toast.LENGTH_SHORT
             ).show()
-            finished = true
+            if (newCode != null) recoveryHolder.code = newCode else finished = true
         }
+    }
+
+    fun onRecoveryCodeSaved() {
+        recoveryHolder.code = null
+        if (recovery) {
+            Toast.makeText(context, R.string.recovery_reset_done_toast, Toast.LENGTH_SHORT).show()
+        }
+        finished = true
     }
 
     fun submit(value: String) {
@@ -330,6 +358,11 @@ fun CredentialSetupScreen(
 
     BackHandler {
         when {
+            // The credential is already saved; only "I saved it" moves on from the code.
+            pendingCode != null -> Toast.makeText(
+                context, R.string.recovery_confirm_saved_toast, Toast.LENGTH_SHORT
+            ).show()
+
             step == SetupStep.CONFIRM -> resetToCreate()
             isFirstTimeSetup -> Toast.makeText(
                 context, R.string.set_pin_to_continue_toast, Toast.LENGTH_SHORT
@@ -474,6 +507,9 @@ fun CredentialSetupScreen(
             activeKind == LockKind.PATTERN -> PatternInput(
                 isError = error != null,
                 enabled = !busy,
+                // Verifying the current pattern is an unlock: it follows the invisible-pattern
+                // setting. A new pattern is always drawn visibly.
+                invisible = step == SetupStep.VERIFY && invisiblePattern,
                 onStart = {
                     haptics.tick()
                     error = null
@@ -522,12 +558,19 @@ fun CredentialSetupScreen(
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(if (isFirstTimeSetup) R.string.setup_title_new else R.string.setup_title_change),
+                        stringResource(
+                            when {
+                                pendingCode != null -> R.string.recovery_settings_title
+                                isFirstTimeSetup -> R.string.setup_title_new
+                                recovering -> R.string.recovery_reset_title
+                                else -> R.string.setup_title_change
+                            }
+                        ),
                         style = MaterialTheme.typography.titleLargeEmphasized
                     )
                 },
                 navigationIcon = {
-                    if (!isFirstTimeSetup) {
+                    if (!isFirstTimeSetup && pendingCode == null) {
                         IconButton(onClick = { leave() }, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
@@ -542,6 +585,16 @@ fun CredentialSetupScreen(
             )
         }
     ) { innerPadding ->
+        if (pendingCode != null) {
+            RecoveryCodePanel(
+                code = pendingCode,
+                onSaved = ::onRecoveryCodeSaved,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            return@Scaffold
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -684,6 +737,7 @@ private fun SetupHeader(
 private fun PatternInput(
     isError: Boolean,
     enabled: Boolean,
+    invisible: Boolean,
     onStart: () -> Unit,
     onDot: () -> Unit,
     onResult: (String) -> Unit,
@@ -699,6 +753,7 @@ private fun PatternInput(
             state = padState,
             enabled = enabled,
             isError = isError,
+            invisible = invisible,
             onStart = onStart,
             onDotAdded = onDot,
             onPatternComplete = { ids ->

@@ -21,4 +21,10 @@ sealed class Screen(val route: String) {
     object TrustedNetworks : Screen("trusted_networks")
     object IntruderPhotos : Screen("intruder_photos")
     object HideNotificationsApps : Screen("hide_notifications_apps")
+    /** Entering a recovery code; reached from the in-app lock screen, before authentication. */
+    object RecoverCredential : Screen("recover_credential")
+    /** Choosing a new credential after a correct recovery code. */
+    object ResetCredential : Screen("reset_credential")
+    /** Creating a new recovery code (asks for the current credential first). */
+    object RecoveryCode : Screen("recovery_code")
 }

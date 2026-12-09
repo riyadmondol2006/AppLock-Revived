@@ -126,6 +126,7 @@ import dev.riyadm.applock.features.applist.domain.LockBlockReason
 import dev.riyadm.applock.features.lockscreen.ui.canUseBiometrics
 import dev.riyadm.applock.features.profiles.ui.ProfileSelector
 import dev.riyadm.applock.features.profiles.ui.displayName
+import dev.riyadm.applock.features.recovery.ui.RecoveryCodePrompt
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.features.applist.ui.ProtectionStatus.State
 import dev.riyadm.applock.ui.components.AccessibilityServiceGuideDialog
@@ -346,6 +347,15 @@ fun MainScreen(
                             status.antiUninstallPermission?.let(::handlePermission)
                         },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                item(key = "recovery_prompt", contentType = "recovery_prompt") {
+                    RecoveryCodePrompt(
+                        onCreate = {
+                            navController.navigate(Screen.RecoveryCode.route) { launchSingleTop = true }
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
 

@@ -29,12 +29,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.UnlockLogRepository
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -49,6 +51,8 @@ fun PatternLockScreen(spec: LockScreenSpec, modifier: Modifier = Modifier) {
     var rejecting by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
     val maxPadSize = rememberPatternMaxSize()
+    val context = LocalContext.current
+    val invisible = remember(spec.sessionKey) { context.appLockRepository().isInvisiblePatternEnabled() }
 
     LaunchedEffect(controller.failureCount) {
         if (controller.failureCount == 0) return@LaunchedEffect
@@ -88,6 +92,7 @@ fun PatternLockScreen(spec: LockScreenSpec, modifier: Modifier = Modifier) {
                 state = padState,
                 enabled = controller.canInput && !rejecting,
                 isError = rejecting,
+                invisible = invisible,
                 onStart = {
                     showError = false
                     haptics.tick()
@@ -128,12 +133,16 @@ internal class PatternPadState {
  * Hit targets scale with the pad (not fixed pixels), the pointer path between two
  * events is sampled so fast swipes don't skip dots, and callbacks are always the
  * latest ones (the old library captured stale state).
+ *
+ * With [invisible], neither the path nor the selected dots are drawn (haptics still play),
+ * so the pattern can't be read over the user's shoulder.
  */
 @Composable
 internal fun PatternPad(
     state: PatternPadState,
     enabled: Boolean,
     isError: Boolean,
+    invisible: Boolean = false,
     onStart: () -> Unit,
     onDotAdded: () -> Unit,
     onPatternComplete: (List<Int>) -> Unit,
@@ -152,7 +161,7 @@ internal fun PatternPad(
 
     val dotProgress: List<State<Float>> = List(DOTS) { index ->
         animateFloatAsState(
-            targetValue = if ((index + 1) in state.selected) 1f else 0f,
+            targetValue = if (!invisible && (index + 1) in state.selected) 1f else 0f,
             animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f),
             label = "dot$index"
         )
@@ -233,15 +242,17 @@ internal fun PatternPad(
                     return Offset(cellW * (col + 0.5f), cellH * (row + 0.5f))
                 }
 
-                val lineColor = accent.value.copy(alpha = 0.8f)
-                val stroke = 6.dp.toPx()
-                val path = state.selected
-                for (i in 0 until path.size - 1) {
-                    drawLine(lineColor, centerOf(path[i]), centerOf(path[i + 1]), stroke, StrokeCap.Round)
-                }
-                val pointer = state.pointer
-                if (path.isNotEmpty() && pointer != Offset.Unspecified) {
-                    drawLine(lineColor, centerOf(path.last()), pointer, stroke, StrokeCap.Round)
+                if (!invisible) {
+                    val lineColor = accent.value.copy(alpha = 0.8f)
+                    val stroke = 6.dp.toPx()
+                    val path = state.selected
+                    for (i in 0 until path.size - 1) {
+                        drawLine(lineColor, centerOf(path[i]), centerOf(path[i + 1]), stroke, StrokeCap.Round)
+                    }
+                    val pointer = state.pointer
+                    if (path.isNotEmpty() && pointer != Offset.Unspecified) {
+                        drawLine(lineColor, centerOf(path.last()), pointer, stroke, StrokeCap.Round)
+                    }
                 }
 
                 val baseRadius = 6.dp.toPx()

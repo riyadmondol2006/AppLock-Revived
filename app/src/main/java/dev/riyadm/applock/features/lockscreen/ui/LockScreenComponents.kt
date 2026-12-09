@@ -53,6 +53,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -132,6 +133,8 @@ class LockScreenSpec(
     val sessionKey: Any = Unit,
     /** Per-app security level for this session; null keeps the plain credential + biometric flow. */
     val gate: PolicyUnlockGate? = null,
+    /** Shows a "Forgot PIN?" action. Only App Lock's own lock screen sets this. */
+    val onForgotCredential: (() -> Unit)? = null,
     val onSuccess: () -> Unit,
 )
 
@@ -439,6 +442,17 @@ internal fun LockScreenScaffold(
                 }
             }
 
+            spec.onForgotCredential?.let { onForgot ->
+                ForgotCredentialButton(
+                    onClick = onForgot,
+                    enabled = !controller.isUnlocked,
+                    // In two panes the input reaches the top of the end pane; stay under the hero.
+                    modifier = Modifier
+                        .align(if (twoPane) Alignment.BottomStart else Alignment.TopEnd)
+                        .padding(4.dp)
+                )
+            }
+
             spec.onClose?.let { onClose ->
                 IconButton(
                     onClick = onClose,
@@ -455,6 +469,23 @@ internal fun LockScreenScaffold(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForgotCredentialButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lockType = remember { context.appLockRepository().getLockType() }
+    TextButton(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = modifier) {
+        Text(
+            stringResource(
+                when (lockType) {
+                    PreferencesRepository.LOCK_TYPE_PATTERN -> R.string.recovery_forgot_pattern
+                    PreferencesRepository.LOCK_TYPE_PASSWORD -> R.string.recovery_forgot_password
+                    else -> R.string.recovery_forgot_pin
+                }
+            )
+        )
     }
 }
 

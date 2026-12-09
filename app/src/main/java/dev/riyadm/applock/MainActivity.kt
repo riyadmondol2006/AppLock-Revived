@@ -115,7 +115,7 @@ class MainActivity : FragmentActivity() {
             // pushed since this effect was scheduled, and nothing may ever be put on top of it.
             val current = navController.currentDestination?.route
             if (!requested || current == null) return@LaunchedEffect
-            if (current == Screen.PasswordOverlay.route || current in INITIAL_SETUP_ROUTES) return@LaunchedEffect
+            if (current in PRE_AUTH_ROUTES || current in INITIAL_SETUP_ROUTES) return@LaunchedEffect
             openProfilesRequested.value = false
             if (current != Screen.Profiles.route) {
                 navController.navigate(Screen.Profiles.route) { launchSingleTop = true }
@@ -163,7 +163,9 @@ class MainActivity : FragmentActivity() {
     private fun handleOnResume(navController: NavHostController) {
         val currentRoute = navController.currentDestination?.route ?: return
 
-        if (currentRoute == Screen.PasswordOverlay.route) return
+        // The recovery code screen asks for a secret itself and shows nothing protected; keeping
+        // it on resume lets the code be fetched from a password manager in another app.
+        if (currentRoute in PRE_AUTH_ROUTES) return
 
         val isInitialSetup = navigationManager.shouldSkipPasswordCheck(currentRoute) ||
                 currentRoute in INITIAL_SETUP_ROUTES
@@ -188,6 +190,12 @@ class MainActivity : FragmentActivity() {
             Screen.SetPassword.route,
             Screen.SetPasswordPattern.route,
             Screen.SetPasswordAlphanumeric.route
+        )
+
+        /** Screens shown before authentication; nothing may ever be put on top of them. */
+        private val PRE_AUTH_ROUTES = setOf(
+            Screen.PasswordOverlay.route,
+            Screen.RecoverCredential.route
         )
 
         private val UPDATE_DIALOG_ROUTES = setOf(

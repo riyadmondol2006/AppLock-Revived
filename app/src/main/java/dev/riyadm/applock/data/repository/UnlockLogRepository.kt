@@ -15,7 +15,7 @@ class UnlockLogRepository(context: Context) {
 
     private val hardening = HardeningPreferences(context)
 
-    enum class Method { PIN, PATTERN, PASSWORD, BIOMETRIC }
+    enum class Method { PIN, PATTERN, PASSWORD, BIOMETRIC, RECOVERY_CODE }
 
     data class Entry(
         val timestamp: Long,

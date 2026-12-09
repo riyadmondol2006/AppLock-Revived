@@ -531,6 +531,7 @@ private fun methodLabel(method: UnlockLogRepository.Method): Int = when (method)
     UnlockLogRepository.Method.PATTERN -> R.string.history_method_pattern
     UnlockLogRepository.Method.PASSWORD -> R.string.history_method_password
     UnlockLogRepository.Method.BIOMETRIC -> R.string.history_method_biometric
+    UnlockLogRepository.Method.RECOVERY_CODE -> R.string.recovery_history_method
 }
 
 private fun resolveApp(context: Context, packageName: String): AppDisplay = try {
