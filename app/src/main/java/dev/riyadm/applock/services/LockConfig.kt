@@ -2,6 +2,10 @@ package dev.riyadm.applock.services
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
@@ -19,10 +23,19 @@ import java.util.concurrent.CopyOnWriteArraySet
  * cached and refreshed by a change listener, which also tells the polling backends to resume or
  * pause. All writes happen in this process, so the listener sees every change.
  *
- * "Locked" also covers the system components the user opted into (photo / file pickers and the
- * quick settings panel, see [SystemComponents]); they are global, not part of any lock profile.
+ * "Locked" also covers the system components the user opted into (photo / file pickers, the
+ * quick settings panel and uninstall dialogs, see [SystemComponents]); they are global, not part
+ * of any lock profile.
+ *
+ * A timed pause ([ProtectionPause]) counts as protection off. Its end is checked against the
+ * clock on every read, so it is on time even when the callback posted for it runs late (the
+ * main looper doesn't run in deep sleep); the callback then tells the listeners.
  */
-internal class LockConfig(context: Context, private val repository: AppLockRepository) {
+internal class LockConfig(
+    context: Context,
+    private val repository: AppLockRepository,
+    private val onPauseExpired: () -> Unit = { ProtectionPause.onExpired(context.applicationContext) },
+) {
 
     private val lockedAppsPrefs: SharedPreferences =
         context.getSharedPreferences(LockedAppsRepository.PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,8 +43,15 @@ internal class LockConfig(context: Context, private val repository: AppLockRepos
         context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
 
     @Volatile
-    var protectEnabled: Boolean = true
-        private set
+    private var protectSetting: Boolean = true
+
+    /** elapsedRealtime at which the running pause ends; 0 when there is none. */
+    @Volatile
+    private var pausedUntilElapsed: Long = 0L
+
+    /** Protection is switched on and no timed pause is running. */
+    val protectEnabled: Boolean
+        get() = protectSetting && !isPaused()
 
     @Volatile
     var backend: BackendImplementation = BackendImplementation.ACCESSIBILITY
@@ -48,6 +68,13 @@ internal class LockConfig(context: Context, private val repository: AppLockRepos
     @Volatile
     var lockQuickSettings: Boolean = false
         private set
+
+    @Volatile
+    var lockUninstall: Boolean = false
+        private set
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pauseExpiry = Runnable { onPauseExpired() }
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
@@ -75,12 +102,19 @@ internal class LockConfig(context: Context, private val repository: AppLockRepos
         packageName,
         lockPickers = lockSystemPickers,
         lockQuickSettings = lockQuickSettings,
-        accessibilityBackend = backend == BackendImplementation.ACCESSIBILITY
+        accessibilityBackend = backend == BackendImplementation.ACCESSIBILITY,
+        lockUninstall = lockUninstall
     )
 
+    /** True while a timed pause runs (see [ProtectionPause]). */
+    fun isPaused(): Boolean {
+        val until = pausedUntilElapsed
+        return until != 0L && SystemClock.elapsedRealtime() < until
+    }
+
     /**
-     * Whether polling backends have anything to watch for. The quick settings guard is not
-     * counted: only the accessibility backend can see it, and that one doesn't poll.
+     * Whether polling backends have anything to watch for. The quick settings and uninstall
+     * guards are not counted: only the accessibility backend can see them, and it doesn't poll.
      */
     fun hasLockedApps(): Boolean = lockSystemPickers || lockedApps().isNotEmpty()
 
@@ -94,11 +128,20 @@ internal class LockConfig(context: Context, private val repository: AppLockRepos
     }
 
     private fun reload() {
-        protectEnabled = repository.isProtectEnabled()
+        protectSetting = repository.isProtectEnabled()
         backend = repository.getBackendImplementation()
         antiUninstallEnabled = repository.isAntiUninstallEnabled()
         lockSystemPickers = repository.isLockSystemPickersEnabled()
         lockQuickSettings = repository.isLockQuickSettingsEnabled()
+        lockUninstall = repository.isLockUninstallEnabled()
+        reloadPause()
+    }
+
+    private fun reloadPause() {
+        val remaining = repository.getProtectionPauseRemainingMs()
+        pausedUntilElapsed = if (remaining > 0L) SystemClock.elapsedRealtime() + remaining else 0L
+        mainHandler.removeCallbacks(pauseExpiry)
+        if (remaining > 0L) mainHandler.postDelayed(pauseExpiry, remaining)
     }
 
     companion object {

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -112,6 +113,7 @@ import dev.riyadm.applock.R
 import dev.riyadm.applock.core.broadcast.AppLockServiceStarter
 import dev.riyadm.applock.core.broadcast.DeviceAdmin
 import dev.riyadm.applock.core.navigation.Screen
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.ui.ExpressiveEmptyState
 import dev.riyadm.applock.core.ui.ExpressiveSearch
 import dev.riyadm.applock.core.ui.SectionHeader
@@ -136,6 +138,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
+import java.util.Date
 
 private const val SHIZUKU_PERMISSION_REQUEST_CODE = 423
 
@@ -243,6 +246,7 @@ fun MainScreen(
         when (status.state) {
             State.NEEDS_SETUP -> status.blockingPermission?.let(::handlePermission)
             State.PAUSED -> {
+                ProtectionPause.resume(context)
                 repository.setProtectEnabled(true)
                 haptics.toggle(true)
                 statusCheck++
@@ -321,6 +325,9 @@ fun MainScreen(
                 showSystemApps = uiState.showSystemFilter,
                 onToggleSystemApps = { mainViewModel.setShowSystemApps(!uiState.showSystemFilter) },
                 onLockAllNow = {
+                    // "Lock all now" also ends a timed pause: it must never be a no-op.
+                    ProtectionPause.resume(context)
+                    statusCheck++
                     AppLockManager.lockAllNow(closeApps = true)
                     haptics.confirm()
                     scope.launch {
@@ -356,6 +363,8 @@ fun MainScreen(
                         status = status,
                         lockedCount = uiState.lockedCount,
                         onProtectionToggle = { enabled ->
+                            // Either way a running pause is over: switched on now, or off for good.
+                            if (enabled) ProtectionPause.resume(context) else ProtectionPause.clear(context)
                             repository.setProtectEnabled(enabled)
                             haptics.toggle(enabled)
                             statusCheck++
@@ -364,7 +373,34 @@ fun MainScreen(
                         onFixAntiUninstall = {
                             status.antiUninstallPermission?.let(::handlePermission)
                         },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        footer = {
+                            ProtectionPauseControls(
+                                status = status,
+                                onPause = { minutes ->
+                                    if (ProtectionPause.start(context, minutes)) {
+                                        haptics.toggle(false)
+                                        statusCheck++
+                                        val until = DateFormat.getTimeFormat(context)
+                                            .format(Date(System.currentTimeMillis() + minutes * 60_000L))
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(context.getString(R.string.pause_started, until))
+                                        }
+                                    }
+                                },
+                                onResume = {
+                                    ProtectionPause.resume(context)
+                                    haptics.toggle(true)
+                                    statusCheck++
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(context.getString(R.string.pause_resumed))
+                                    }
+                                },
+                                onPauseEnded = { statusCheck++ }
+                            )
+                        }
                     )
                 }
 

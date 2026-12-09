@@ -1,6 +1,8 @@
 package dev.riyadm.applock.data.repository
 
 import android.content.Context
+import dev.riyadm.applock.core.pause.PauseWindow
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.tile.ProfileTileService
 import dev.riyadm.applock.core.update.UpdateCheckJobService
@@ -201,6 +203,22 @@ class AppLockRepository(private val context: Context) {
         preferencesRepository.setLockQuickSettingsEnabled(enabled)
         AppLockManager.clearAppUnlockState(SystemComponents.QUICK_SETTINGS_KEY)
     }
+
+    /** "Ask before uninstalling any app": the installer's uninstall confirmation asks for authentication. */
+    fun isLockUninstallEnabled(): Boolean = preferencesRepository.isLockUninstallEnabled()
+    fun setLockUninstallEnabled(enabled: Boolean) {
+        preferencesRepository.setLockUninstallEnabled(enabled)
+        AppLockManager.clearAppUnlockState(SystemComponents.UNINSTALL_KEY)
+    }
+
+    // Timed pause (see ProtectionPause, which also schedules its end)
+    fun getProtectionPause(): PauseWindow? = preferencesRepository.getProtectionPause()
+    fun setProtectionPause(window: PauseWindow) = preferencesRepository.setProtectionPause(window)
+    fun clearProtectionPause() = preferencesRepository.clearProtectionPause()
+
+    /** Milliseconds left of a running pause; 0 when there is none, it ran out or the phone rebooted since. */
+    fun getProtectionPauseRemainingMs(): Long =
+        getProtectionPause()?.remainingMs(ProtectionPause.clock(context)) ?: 0L
 
     fun isUnlockLogEnabled(): Boolean = preferencesRepository.isUnlockLogEnabled()
     fun setUnlockLogEnabled(enabled: Boolean) {

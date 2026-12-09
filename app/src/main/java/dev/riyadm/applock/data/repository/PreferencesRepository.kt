@@ -3,6 +3,7 @@ package dev.riyadm.applock.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import dev.riyadm.applock.core.pause.PauseWindow
 import dev.riyadm.applock.core.utils.SecurityUtils
 import dev.riyadm.applock.features.notifications.AppHideMode
 import dev.riyadm.applock.features.notifications.HideNotificationsPolicy
@@ -280,6 +281,36 @@ class PreferencesRepository(context: Context) {
     fun setLockQuickSettingsEnabled(enabled: Boolean) =
         settingsPrefs.edit { putBoolean(KEY_LOCK_QUICK_SETTINGS, enabled) }
 
+    fun isLockUninstallEnabled(): Boolean = settingsPrefs.getBoolean(KEY_LOCK_UNINSTALL, false)
+    fun setLockUninstallEnabled(enabled: Boolean) =
+        settingsPrefs.edit { putBoolean(KEY_LOCK_UNINSTALL, enabled) }
+
+    /** The running timed pause, if any (it may already be over; see [PauseWindow.remainingMs]). Never backed up. */
+    fun getProtectionPause(): PauseWindow? {
+        if (!settingsPrefs.contains(KEY_PAUSE_UNTIL)) return null
+        return try {
+            PauseWindow(
+                untilWallMs = settingsPrefs.getLong(KEY_PAUSE_UNTIL, 0L),
+                untilElapsedMs = settingsPrefs.getLong(KEY_PAUSE_UNTIL_ELAPSED, 0L),
+                bootCount = settingsPrefs.getInt(KEY_PAUSE_BOOT_COUNT, -1)
+            )
+        } catch (_: ClassCastException) {
+            null
+        }
+    }
+
+    fun setProtectionPause(window: PauseWindow) = settingsPrefs.edit(commit = true) {
+        putLong(KEY_PAUSE_UNTIL, window.untilWallMs)
+        putLong(KEY_PAUSE_UNTIL_ELAPSED, window.untilElapsedMs)
+        putInt(KEY_PAUSE_BOOT_COUNT, window.bootCount)
+    }
+
+    fun clearProtectionPause() = settingsPrefs.edit(commit = true) {
+        remove(KEY_PAUSE_UNTIL)
+        remove(KEY_PAUSE_UNTIL_ELAPSED)
+        remove(KEY_PAUSE_BOOT_COUNT)
+    }
+
     fun isUnlockLogEnabled(): Boolean = settingsPrefs.getBoolean(KEY_UNLOCK_LOG, false)
     fun setUnlockLogEnabled(enabled: Boolean) =
         settingsPrefs.edit { putBoolean(KEY_UNLOCK_LOG, enabled) }
@@ -441,6 +472,12 @@ class PreferencesRepository(context: Context) {
         /** Keys also read directly by [dev.riyadm.applock.services.LockConfig]. */
         internal const val KEY_LOCK_SYSTEM_PICKERS = "lock_system_pickers"
         internal const val KEY_LOCK_QUICK_SETTINGS = "lock_quick_settings"
+        internal const val KEY_LOCK_UNINSTALL = "lock_uninstall_dialogs"
+
+        // Timed pause: wall-clock end (display), elapsed-realtime end (decides) and the boot it belongs to.
+        private const val KEY_PAUSE_UNTIL = "protection_pause_until"
+        private const val KEY_PAUSE_UNTIL_ELAPSED = "protection_pause_until_elapsed"
+        private const val KEY_PAUSE_BOOT_COUNT = "protection_pause_boot_count"
         private const val KEY_MAX_FAILED_ATTEMPTS = "max_failed_attempts"
         private const val KEY_LOCKOUT_DURATION = "lockout_duration_seconds"
         private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
@@ -457,7 +494,7 @@ class PreferencesRepository(context: Context) {
             KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_INVISIBLE_PATTERN, KEY_BIOMETRIC_AUTO_PROMPT,
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE,
-            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS
+            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL
         )
 
         // Settings that are safe to export. Lock type is excluded because the
@@ -470,7 +507,7 @@ class PreferencesRepository(context: Context) {
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_MAX_FAILED_ATTEMPTS,
             KEY_LOCKOUT_DURATION, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE, KEY_HIDE_NOTIFICATIONS_APP_MODES,
-            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS
+            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL
         )
 
         private const val DEFAULT_PROTECT_ENABLED = true

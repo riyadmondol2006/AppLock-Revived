@@ -277,6 +277,7 @@ private fun formatLastCommand(context: Context, command: AutomationSettings.Last
         when (command.action) {
             AutomationReceiver.ACTION_LOCK_ALL_NOW -> R.string.automation_action_lock_all
             AutomationReceiver.ACTION_ENABLE_PROTECTION -> R.string.automation_action_enable
+            AutomationReceiver.ACTION_PAUSE_PROTECTION -> R.string.automation_action_pause
             else -> R.string.automation_action_disable
         }
     )
@@ -323,7 +324,8 @@ private fun AutomationHowToSheet(onDismiss: () -> Unit) {
         listOf(
             R.string.automation_action_lock_all to AutomationReceiver.ACTION_LOCK_ALL_NOW,
             R.string.automation_action_enable to AutomationReceiver.ACTION_ENABLE_PROTECTION,
-            R.string.automation_action_disable to AutomationReceiver.ACTION_DISABLE_PROTECTION
+            R.string.automation_action_disable to AutomationReceiver.ACTION_DISABLE_PROTECTION,
+            R.string.automation_action_pause to AutomationReceiver.ACTION_PAUSE_PROTECTION
         )
     }
     val allText = remember(permissionLabel, packageLabel, actionsLabel) {

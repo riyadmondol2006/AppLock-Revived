@@ -46,6 +46,34 @@ object InstallerFlows {
      * is still blocked, as before.
      */
     fun isUninstallDialog(lastInstallerActivity: String?): Boolean = !isInstallActivity(lastInstallerActivity)
+
+    /**
+     * Whether a window of the installer must be covered by the "ask before uninstalling any app"
+     * lock ([SystemComponents.UNINSTALL_KEY]).
+     *
+     * Unlike [isUninstallDialog] (anti-uninstall, which errs on the side of blocking), this needs
+     * a known uninstall activity: install and update dialogs, and flows that can't be told apart,
+     * never ask. Nothing is asked either when the Package installer is itself a locked app (its
+     * own lock already covers the dialog), or when anti-uninstall just closed the dialog because
+     * it was about App Lock itself.
+     *
+     * @param guardEnabled the setting is on and the accessibility backend is in use
+     * @param windowPackage package of the window that changed or is on screen
+     * @param lastInstallerActivity last installer activity seen, see [isInstallerActivity]
+     * @param installerLocked the Package installer is locked like an app
+     * @param blockedBySelfProtection anti-uninstall is closing this dialog right now
+     */
+    fun shouldGuardUninstall(
+        guardEnabled: Boolean,
+        windowPackage: String?,
+        lastInstallerActivity: String?,
+        installerLocked: Boolean,
+        blockedBySelfProtection: Boolean = false,
+    ): Boolean = guardEnabled &&
+            isInstallerPackage(windowPackage) &&
+            !installerLocked &&
+            !blockedBySelfProtection &&
+            isUninstallActivity(lastInstallerActivity)
 }
 
 /**

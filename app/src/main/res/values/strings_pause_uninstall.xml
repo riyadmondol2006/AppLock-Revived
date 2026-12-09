@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Ask before uninstalling any app (Lock system components) -->
+    <string name="uninstall_guard_title">Ask before uninstalling any app</string>
+    <string name="uninstall_guard_desc">Ask for authentication when the system asks to confirm uninstalling an app: from App info, by dragging an icon to Uninstall on the home screen, or when another app requests it. Installs and updates never ask.</string>
+    <string name="uninstall_guard_desc_unavailable">Needs the Accessibility detection method: the other methods can\'t see the uninstall dialog. Change it under Detection method below.</string>
+    <string name="uninstall_guard_footer">Uninstall: covers the system uninstall confirmation for every app; Close on the lock screen cancels it. Apps removed without that confirmation are not covered: uninstalls from the Play Store or another app store, and adb or pm uninstall from a computer. To block those for a specific app, use Prevent uninstall (needs Shizuku) from the app list menu. If the Package installer is itself a locked app, its lock is used instead.</string>
+    <!-- Name shown on the lock screen and in the unlock history for the uninstall guard -->
+    <string name="uninstall_guard_label">Uninstall app</string>
+
+    <!-- Pause protection for a while -->
+    <string name="pause_action">Pause for a while</string>
+    <string name="pause_dialog_title">Pause protection</string>
+    <string name="pause_dialog_text">Locked apps open without asking until the pause ends. Protection comes back on by itself when the time is up or the phone restarts.</string>
+    <string name="pause_dialog_confirm">Pause</string>
+    <string name="pause_dialog_cancel">Cancel</string>
+    <plurals name="pause_minutes_choice">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <string name="pause_status_until">Back on at %1$s · %2$s left</string>
+    <string name="pause_resume_now">Resume now</string>
+    <string name="pause_started">Protection paused until %1$s</string>
+    <string name="pause_resumed">Protection is back on</string>
+
+    <!-- Ongoing notification while paused -->
+    <string name="pause_channel_name">Paused protection</string>
+    <string name="pause_channel_desc">Shown while protection is paused, with a button to resume it</string>
+    <string name="pause_notification_title">Protection paused until %1$s</string>
+    <string name="pause_notification_text">Locked apps open without asking</string>
+    <string name="pause_notification_resume">Resume now</string>
+
+    <!-- Lock all now tile while paused -->
+    <string name="tile_lock_now_subtitle_paused">Paused until %1$s</string>
+
+    <!-- Automation -->
+    <string name="automation_action_pause">Pause protection (extra \"minutes\": 1–1440)</string>
+</resources>

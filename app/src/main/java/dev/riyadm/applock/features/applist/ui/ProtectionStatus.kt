@@ -4,6 +4,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -47,6 +48,8 @@ data class ProtectionStatus(
     val serviceRunning: Boolean,
     /** Another backend locking apps while [backend] can't (see [ProtectionWatchdog]). */
     val fallback: BackendImplementation? = null,
+    /** `elapsedRealtime` at which a timed pause ends, or 0 when none runs; [protectEnabled] is false meanwhile. */
+    val pausedUntilElapsed: Long = 0L,
 ) {
     val state: State
         get() = when {
@@ -113,13 +116,15 @@ fun Context.readProtectionStatus(): ProtectionStatus {
         BackendImplementation.SHIZUKU -> ShizukuAppLockService.isServiceRunning
     }
 
+    val pauseRemaining = repository.getProtectionPauseRemainingMs()
     return ProtectionStatus(
-        protectEnabled = repository.isProtectEnabled(),
+        protectEnabled = repository.isProtectEnabled() && pauseRemaining == 0L,
         backend = backend,
         blockingPermission = blocking,
         antiUninstallPermission = antiUninstall.takeIf { it != blocking },
         serviceRunning = running,
-        fallback = ProtectionWatchdog.fallbackBackend?.takeIf { it != backend }
+        fallback = ProtectionWatchdog.fallbackBackend?.takeIf { it != backend },
+        pausedUntilElapsed = if (pauseRemaining > 0L) SystemClock.elapsedRealtime() + pauseRemaining else 0L
     )
 }
 

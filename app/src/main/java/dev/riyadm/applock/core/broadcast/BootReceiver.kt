@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 
@@ -16,7 +17,11 @@ class BootReceiver : BroadcastReceiver() {
                 startServices(context)
             }
 
-            Intent.ACTION_BOOT_COMPLETED -> startServices(context)
+            Intent.ACTION_BOOT_COMPLETED -> {
+                // A timed pause never survives a restart (it is already ignored; this tidies up).
+                ProtectionPause.clear(context)
+                startServices(context)
+            }
 
             else -> Log.w(TAG, "Unexpected intent action: ${intent.action}")
         }
