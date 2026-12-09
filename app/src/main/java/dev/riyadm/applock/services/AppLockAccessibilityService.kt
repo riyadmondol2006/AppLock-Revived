@@ -266,7 +266,16 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private fun handleAccessibilityEvent(event: AccessibilityEvent) {
-        val packageName = event.packageName?.toString() ?: return
+        val packageName = event.packageName?.toString()
+        if (packageName == null) {
+            // Window add / remove events often carry no package. While a lock is on screen, the
+            // window it covers can go away without any other event (an uninstall dialog that
+            // closes on its own, a Gemini overlay timing out), so look again.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && overlayPackage != null) {
+                scheduleWindowScan()
+            }
+            return
+        }
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             trackInstallerFlow(event, packageName)
