@@ -28,14 +28,17 @@ import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.core.utils.hasUsagePermission
 import dev.riyadm.applock.data.repository.AppLockRepository
-import dev.riyadm.applock.data.repository.AppLockRepository.Companion.shouldStartService
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.features.lockscreen.ui.PasswordOverlayActivity
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 
 /**
  * Usage Stats backend: polls the most recent foreground activity. Polling runs on its own
  * thread and only while the screen is on, protection is enabled and at least one app is locked
  * (see [PollingController]); screen on, keyguard dismissal and setting changes resume it at once.
+ *
+ * Also runs as a fallback while another selected backend can't lock (see [ProtectionWatchdog]);
+ * it then leaves the selected backend's service alone and stops once the watchdog hands back.
  */
 class UsageLockService : Service() {
     private val TAG = "UsageLockService"
@@ -113,22 +116,25 @@ class UsageLockService : Service() {
         // startForegroundService(), and stopping before startForeground() crashes the process.
         val inForeground = startForegroundService()
 
-        if (!inForeground ||
-            !shouldStartService(appLockRepository, this::class.java) ||
-            !hasUsagePermission()
-        ) {
+        if (!inForeground || !isActiveLocker() || !hasUsagePermission()) {
             Log.e(TAG, "Permissions missing, service not needed or not allowed in foreground. Stopping.")
             stopSelfCompletely()
             return START_NOT_STICKY
         }
 
         isServiceRunning = true
-        appLockRepository.setActiveBackend(BackendImplementation.USAGE_STATS)
-        AppLockManager.stopAllOtherServices(this, this::class.java)
+        if (config.backend == BackendImplementation.USAGE_STATS) {
+            appLockRepository.setActiveBackend(BackendImplementation.USAGE_STATS)
+            AppLockManager.stopAllOtherServices(this, this::class.java)
+        } else {
+            // Standing in: the selected backend's service has to keep running to recover.
+            LogUtils.d(TAG, "Running as fallback for ${config.backend}")
+        }
         NewAppAutoLocker.register(this, this)
         TrustedNetworkMonitor.register(this, this)
 
         if (pollThread == null) startMonitoring()
+        ProtectionWatchdog.requestCheck()
 
         return START_STICKY
     }
@@ -198,6 +204,7 @@ class UsageLockService : Service() {
 
         AppLockManager.isLockScreenShown.set(false)
         ServiceForeground.stop(this)
+        ProtectionWatchdog.requestCheck()
         super.onDestroy()
     }
 
@@ -206,7 +213,7 @@ class UsageLockService : Service() {
     /** Poll thread: starts or pauses polling to match the screen and the settings. */
     private fun refreshPolling() {
         val controller = polling ?: return
-        if (config.backend != BackendImplementation.USAGE_STATS) {
+        if (!isActiveLocker()) {
             stopForBackendSwitch()
             return
         }
@@ -221,8 +228,12 @@ class UsageLockService : Service() {
         }
     }
 
+    /** Selected, or standing in for the selected backend. */
+    private fun isActiveLocker(): Boolean =
+        ProtectionWatchdog.isActiveLocker(BackendImplementation.USAGE_STATS, config.backend)
+
     private fun stopForBackendSwitch() {
-        // The user switched backends; don't run two lockers at once.
+        // The user switched backends or the watchdog handed back; don't run two lockers at once.
         polling?.shutdown()
         mainHandler.post { stopSelfCompletely() }
     }
@@ -238,7 +249,7 @@ class UsageLockService : Service() {
     }
 
     private fun monitorForegroundApp() {
-        if (config.backend != BackendImplementation.USAGE_STATS) {
+        if (!isActiveLocker()) {
             stopForBackendSwitch()
             return
         }

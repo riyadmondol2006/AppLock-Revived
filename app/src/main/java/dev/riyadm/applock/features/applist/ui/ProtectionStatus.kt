@@ -16,6 +16,7 @@ import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import rikka.shizuku.Shizuku
 
 enum class MissingPermission(@StringRes val titleResId: Int, @StringRes val descriptionResId: Int) {
@@ -44,16 +45,22 @@ data class ProtectionStatus(
     /** A permission only needed by anti-uninstall; locking itself still works. */
     val antiUninstallPermission: MissingPermission?,
     val serviceRunning: Boolean,
+    /** Another backend locking apps while [backend] can't (see [ProtectionWatchdog]). */
+    val fallback: BackendImplementation? = null,
 ) {
     val state: State
         get() = when {
+            // Without the overlay permission no backend can show the lock screen.
+            fallback != null && protectEnabled && blockingPermission != MissingPermission.OVERLAY ->
+                State.FALLBACK
+
             blockingPermission != null -> State.NEEDS_SETUP
             !protectEnabled -> State.PAUSED
             !serviceRunning -> State.SERVICE_STOPPED
             else -> State.ACTIVE
         }
 
-    enum class State { ACTIVE, PAUSED, NEEDS_SETUP, SERVICE_STOPPED }
+    enum class State { ACTIVE, PAUSED, NEEDS_SETUP, SERVICE_STOPPED, FALLBACK }
 
     companion object {
         val Initial = ProtectionStatus(
@@ -111,7 +118,8 @@ fun Context.readProtectionStatus(): ProtectionStatus {
         backend = backend,
         blockingPermission = blocking,
         antiUninstallPermission = antiUninstall.takeIf { it != blocking },
-        serviceRunning = running
+        serviceRunning = running,
+        fallback = ProtectionWatchdog.fallbackBackend?.takeIf { it != backend }
     )
 }
 

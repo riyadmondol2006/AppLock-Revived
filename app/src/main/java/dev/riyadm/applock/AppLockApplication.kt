@@ -8,6 +8,7 @@ import dev.riyadm.applock.core.update.UpdateCheckJobService
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.features.intruder.data.IntruderPhotoStore
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.sui.Sui
 import kotlin.concurrent.thread
@@ -27,6 +28,7 @@ class AppLockApplication : Application() {
         initializeComponents()
         dev.riyadm.applock.features.hardening.Hardening.onAppCreate(this)
         UpdateCheckJobService.sync(this, appLockRepository.isUpdateCheckEnabled())
+        ProtectionWatchdog.start(this)
 
         LogUtils.initialize(this)
         LogUtils.setLoggingEnabled(appLockRepository.isLoggingEnabled())

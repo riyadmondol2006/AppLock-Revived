@@ -8,6 +8,7 @@ import dev.riyadm.applock.core.systemlock.HostedPickerTracker
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.services.AppLockAccessibilityService.BiometricState
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -284,9 +285,14 @@ object AppLockManager {
         forgetAllUnlocks()
     }
 
+    /**
+     * Stops every polling lock service except [excludeService]. A service standing in for a
+     * backend that can't lock is left to the [ProtectionWatchdog], which stops it on hand-back.
+     */
     fun stopAllOtherServices(context: Context, excludeService: Class<*>) {
+        val fallbackService = ProtectionWatchdog.fallbackServiceClass()
         ALL_APP_LOCK_SERVICES
-            .filter { it != excludeService }
+            .filter { it != excludeService && it != fallbackService }
             .forEach {
                 context.stopService(Intent(context, it))
             }

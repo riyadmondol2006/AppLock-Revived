@@ -128,6 +128,7 @@ import dev.riyadm.applock.features.profiles.ui.ProfileSelector
 import dev.riyadm.applock.features.profiles.ui.displayName
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.features.applist.ui.ProtectionStatus.State
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import dev.riyadm.applock.ui.components.AccessibilityServiceGuideDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -173,6 +174,10 @@ fun MainScreen(
         mainViewModel.refresh()
         statusCheck++
     }
+
+    // The watchdog switched to or from a fallback backend while this screen is shown.
+    val watchdogState by ProtectionWatchdog.state.collectAsStateWithLifecycle()
+    LaunchedEffect(watchdogState) { statusCheck++ }
 
     LaunchedEffect(statusCheck) {
         status = withContext(Dispatchers.IO) { context.readProtectionStatus() }
@@ -248,6 +253,19 @@ fun MainScreen(
                 } else {
                     AppLockServiceStarter.startAppropriateServices(context, repository)
                     statusCheck++
+                }
+            }
+
+            // Another backend is standing in: fix the chosen one so it can take over again.
+            State.FALLBACK -> {
+                val permission = status.blockingPermission
+                when {
+                    permission != null -> handlePermission(permission)
+                    status.backend == BackendImplementation.ACCESSIBILITY -> showAccessibilityGuide = true
+                    else -> {
+                        AppLockServiceStarter.startAppropriateServices(context, repository)
+                        statusCheck++
+                    }
                 }
             }
 

@@ -8,12 +8,14 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.SyncLock
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +24,11 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +45,7 @@ import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
+import dev.riyadm.applock.services.watchdog.WatchdogSettings
 import dev.riyadm.applock.ui.icons.Accessibility
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
@@ -137,19 +144,48 @@ fun BackendSection(
         }
     }
 
-    SettingsGroup(
-        title = stringResource(R.string.settings_screen_backend_implementation_title),
-        footer = stringResource(R.string.settings_screen_backend_implementation_desc)
-    ) {
-        BackendImplementation.entries.forEach { backend ->
-            item { shapes ->
-                BackendItem(
-                    shapes = shapes,
-                    backend = backend,
-                    isSelected = selected == backend,
-                    onClick = { onSelect(backend) }
-                )
+    Column {
+        SettingsGroup(
+            title = stringResource(R.string.settings_screen_backend_implementation_title),
+            footer = stringResource(R.string.settings_screen_backend_implementation_desc)
+        ) {
+            BackendImplementation.entries.forEach { backend ->
+                item { shapes ->
+                    BackendItem(
+                        shapes = shapes,
+                        backend = backend,
+                        isSelected = selected == backend,
+                        onClick = { onSelect(backend) }
+                    )
+                }
             }
+        }
+        AutoFallbackGroup()
+    }
+}
+
+/** Lets another allowed backend lock apps while the selected one can't (see ProtectionWatchdog). */
+@Composable
+private fun AutoFallbackGroup() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(WatchdogSettings.isAutoFallbackEnabled(context)) }
+    SettingsGroup(
+        title = stringResource(R.string.watchdog_settings_title),
+        footer = stringResource(R.string.watchdog_settings_footer)
+    ) {
+        item { shapes ->
+            SwitchSettingItem(
+                shapes = shapes,
+                icon = Icons.Rounded.SyncLock,
+                title = stringResource(R.string.watchdog_settings_fallback_title),
+                summary = stringResource(R.string.watchdog_settings_fallback_desc),
+                checked = enabled,
+                onCheckedChange = {
+                    enabled = it
+                    WatchdogSettings.setAutoFallbackEnabled(context, it)
+                },
+                accent = SettingsAccent.Secondary
+            )
         }
     }
 }

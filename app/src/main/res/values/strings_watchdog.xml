@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Protection watchdog: notifications -->
+    <string name="watchdog_channel_off">Protection is off</string>
+    <string name="watchdog_channel_off_desc">Alerts when the lock method stops working and no other method can lock apps</string>
+    <string name="watchdog_channel_fallback">Protection running on a fallback</string>
+    <string name="watchdog_channel_fallback_desc">Shown while another lock method stands in for the one you chose</string>
+    <string name="watchdog_off_title">Protection is off</string>
+    <string name="watchdog_off_text">%1$s stopped working, so locked apps open without asking. Tap to fix.</string>
+    <string name="watchdog_fallback_title">Protection is running on a fallback</string>
+    <string name="watchdog_fallback_text">%1$s stopped working. %2$s is locking apps until it\'s back. Tap to fix.</string>
+
+    <!-- Protection watchdog: status card on the home screen -->
+    <string name="watchdog_status_fallback_title">Protected by a fallback</string>
+    <string name="watchdog_status_fallback_desc">%1$s stopped. %2$s is locking apps for now. Tap to fix.</string>
+
+    <!-- Protection watchdog: backend settings -->
+    <string name="watchdog_settings_title">When the method stops</string>
+    <string name="watchdog_settings_fallback_title">Automatic fallback</string>
+    <string name="watchdog_settings_fallback_desc">If the selected method stops working, lock apps with another one you\'ve already allowed (accessibility or usage access) until it\'s back</string>
+    <string name="watchdog_settings_footer">You\'re notified whenever protection is off or running on a fallback.</string>
+</resources>

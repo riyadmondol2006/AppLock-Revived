@@ -22,6 +22,7 @@ import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository.Companion.shouldStartService
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.features.lockscreen.ui.PasswordOverlayActivity
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import dev.riyadm.applock.shizuku.ShizukuActivityManager
 import rikka.shizuku.Shizuku
 
@@ -47,6 +48,11 @@ class ShizukuAppLockService : Service() {
 
         @Volatile
         var isServiceRunning = false
+
+        /** Shizuku is running, granted and the foreground is being watched (read by the watchdog). */
+        @Volatile
+        var isMonitoring = false
+            private set
     }
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
@@ -119,7 +125,9 @@ class ShizukuAppLockService : Service() {
         val manager = createShizukuActivityManager()
         if (manager.start()) {
             shizukuActivityManager = manager
+            isMonitoring = true
             setWaiting(false)
+            ProtectionWatchdog.requestCheck()
         } else {
             Log.e(TAG, "Shizuku monitoring failed to start; waiting for Shizuku")
             setWaiting(true)
@@ -129,6 +137,11 @@ class ShizukuAppLockService : Service() {
     private fun stopMonitoring() {
         shizukuActivityManager?.stop()
         shizukuActivityManager = null
+        if (isMonitoring) {
+            isMonitoring = false
+            // Lets another backend stand in while Shizuku is gone (see ProtectionWatchdog).
+            ProtectionWatchdog.requestCheck()
+        }
     }
 
     private fun setWaiting(waiting: Boolean) {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RemoveModerator
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SyncLock
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiLock
 import androidx.compose.material3.ButtonDefaults
@@ -98,6 +99,13 @@ private fun statusStyle(state: State): StatusStyle {
             colors.tertiary, colors.onTertiary,
             MaterialShapes.Clover4Leaf, Icons.Rounded.RestartAlt
         )
+
+        // Still protected, but not by the chosen method: calm colours, an "attention" shape.
+        State.FALLBACK -> StatusStyle(
+            colors.secondaryContainer, colors.onSecondaryContainer,
+            colors.tertiary, colors.onTertiary,
+            MaterialShapes.Gem, Icons.Rounded.SyncLock
+        )
     }
 }
 
@@ -147,6 +155,7 @@ fun ProtectionStatusCard(
         State.PAUSED -> stringResource(R.string.applist_status_paused_title)
         State.NEEDS_SETUP -> stringResource(R.string.applist_status_setup_title)
         State.SERVICE_STOPPED -> stringResource(R.string.applist_status_stopped_title)
+        State.FALLBACK -> stringResource(R.string.watchdog_status_fallback_title)
     }
     val description = when (state) {
         State.ACTIVE if relaxedSsid != null -> stringResource(R.string.trusted_status_relaxed_desc, relaxedSsid)
@@ -158,6 +167,11 @@ fun ProtectionStatusCard(
         )
 
         State.SERVICE_STOPPED -> stringResource(R.string.applist_status_stopped_desc, backendLabel)
+        State.FALLBACK -> stringResource(
+            R.string.watchdog_status_fallback_desc,
+            backendLabel,
+            stringResource(status.fallback!!.labelRes())
+        )
     }
 
     Column(

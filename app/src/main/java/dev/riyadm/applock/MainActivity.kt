@@ -26,13 +26,15 @@ import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.update.UpdateChecker
 import dev.riyadm.applock.core.update.UpdateInfo
 import dev.riyadm.applock.core.update.UpdateNotifier
+import dev.riyadm.applock.features.settings.ui.SettingsCategory
 import dev.riyadm.applock.ui.components.UpdateDialog
 import dev.riyadm.applock.ui.theme.AppLockTheme
 
 class MainActivity : FragmentActivity() {
 
     private lateinit var navigationManager: NavigationManager
-    private val openProfilesRequested = mutableStateOf(false)
+    /** A screen to open once the user is past the in-app lock screen (notification, tile). */
+    private val requestedRoute = mutableStateOf<String?>(null)
     private val forceUpdateCheck = mutableStateOf(false)
     private val resumeCount = mutableIntStateOf(0)
 
@@ -40,7 +42,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) {
-            readOpenProfilesExtra(intent)
+            readRequestedRouteExtras(intent)
             readCheckUpdateExtra(intent)
         }
 
@@ -62,7 +64,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 UpdateCheckHost(navController)
-                OpenProfilesHost(navController)
+                RequestedRouteHost(navController)
             }
         }
     }
@@ -83,7 +85,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readOpenProfilesExtra(intent)
+        readRequestedRouteExtras(intent)
         readCheckUpdateExtra(intent)
     }
 
@@ -94,31 +96,40 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun readOpenProfilesExtra(intent: Intent?) {
+    private fun readRequestedRouteExtras(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_PROFILES, false) == true) {
             intent.removeExtra(EXTRA_OPEN_PROFILES)
-            openProfilesRequested.value = true
+            requestedRoute.value = Screen.Profiles.route
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_BACKEND_SETTINGS, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_BACKEND_SETTINGS)
+            requestedRoute.value = Screen.SettingsCategory.route(SettingsCategory.System.id)
         }
     }
 
     /**
-     * Opens the profile switcher requested by the Quick Settings tile once the user is past the
-     * in-app lock screen. Every resume puts the lock screen on top, so this never skips it.
+     * Opens the screen requested by the Quick Settings tile (profile switcher) or the protection
+     * watchdog notification (backend settings) once the user is past the in-app lock screen.
+     * Every resume puts the lock screen on top, so this never skips it.
      */
     @Composable
-    private fun OpenProfilesHost(navController: NavHostController) {
+    private fun RequestedRouteHost(navController: NavHostController) {
         val backStackEntry by navController.currentBackStackEntryAsState()
         val route = backStackEntry?.destination?.route
-        val requested by openProfilesRequested
+        val requested by requestedRoute
         LaunchedEffect(requested, route) {
             // Re-read the destination right before navigating: the lock screen may have been
             // pushed since this effect was scheduled, and nothing may ever be put on top of it.
             val current = navController.currentDestination?.route
-            if (!requested || current == null) return@LaunchedEffect
+            val target = requested
+            if (target == null || current == null) return@LaunchedEffect
             if (current == Screen.PasswordOverlay.route || current in INITIAL_SETUP_ROUTES) return@LaunchedEffect
-            openProfilesRequested.value = false
-            if (current != Screen.Profiles.route) {
-                navController.navigate(Screen.Profiles.route) { launchSingleTop = true }
+            requestedRoute.value = null
+            // A settings category's route is a pattern; compare the concrete path.
+            val currentPath = backStackEntry?.arguments?.getString(Screen.SettingsCategory.ARG)
+                ?.let(Screen.SettingsCategory::route) ?: current
+            if (currentPath != target) {
+                navController.navigate(target) { launchSingleTop = true }
             }
         }
     }
@@ -182,6 +193,7 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val EXTRA_OPEN_PROFILES = "dev.riyadm.applock.extra.OPEN_PROFILES"
         const val EXTRA_CHECK_UPDATE = "dev.riyadm.applock.extra.CHECK_UPDATE"
+        const val EXTRA_OPEN_BACKEND_SETTINGS = "dev.riyadm.applock.extra.OPEN_BACKEND_SETTINGS"
 
         private val INITIAL_SETUP_ROUTES = setOf(
             Screen.AppIntro.route,

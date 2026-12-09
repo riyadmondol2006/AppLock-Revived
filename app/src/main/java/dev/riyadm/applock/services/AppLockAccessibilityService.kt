@@ -40,6 +40,7 @@ import dev.riyadm.applock.features.admin.DeviceAdminController
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenOverlayManager
 import dev.riyadm.applock.services.AppLockConstants.ACCESSIBILITY_SETTINGS_CLASSES
 import dev.riyadm.applock.services.AppLockConstants.EXCLUDED_APPS
+import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import rikka.shizuku.Shizuku
 
 @SuppressLint("AccessibilityPolicy")
@@ -125,6 +126,9 @@ class AppLockAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var instance: AppLockAccessibilityService? = null
+
+        /** Bound and connected, so able to lock apps (read by the watchdog). */
+        val isConnected: Boolean get() = instance != null
 
         /**
          * Shows the lock overlay for [packageName] again, e.g. after a biometric prompt started
@@ -245,6 +249,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             // A locked app may already be open (e.g. right after boot); check what is on screen.
             lastForegroundPackage = ""
             scheduleWindowScan()
+            ProtectionWatchdog.requestCheck()
         } catch (e: Exception) {
             logError("Error in onServiceConnected", e)
         }
@@ -881,9 +886,9 @@ class AppLockAccessibilityService : AccessibilityService() {
                 packageName in EXCLUDED_APPS
     }
 
-    private fun shouldAccessibilityHandleLocking(): Boolean {
-        return config.backend == BackendImplementation.ACCESSIBILITY
-    }
+    /** Selected, or standing in while the selected backend can't lock (see [ProtectionWatchdog]). */
+    private fun shouldAccessibilityHandleLocking(): Boolean =
+        ProtectionWatchdog.isActiveLocker(BackendImplementation.ACCESSIBILITY, config.backend)
 
     @SuppressLint("InlinedApi")
     private fun isLauncherPaneChange(event: AccessibilityEvent): Boolean {
@@ -1045,6 +1050,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             isServiceRunning = false
             if (instance === this) instance = null
             dismissOverlay()
+            ProtectionWatchdog.requestCheck()
 
             if (Shizuku.pingBinder() && appLockRepository.isAntiUninstallEnabled()) {
                 enableAccessibilityServiceWithShizuku(ComponentName(packageName, javaClass.name))
@@ -1061,6 +1067,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         try {
             isServiceRunning = false
             if (instance === this) instance = null
+            ProtectionWatchdog.requestCheck()
             LogUtils.d(TAG, "Accessibility service destroyed")
 
             mainHandler.removeCallbacksAndMessages(null)
