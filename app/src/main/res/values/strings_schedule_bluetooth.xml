@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tabs on the trusted networks screen -->
+    <string name="schedule_bt_tab_bluetooth">Bluetooth</string>
+    <string name="schedule_bt_tab_schedules">Schedules</string>
+    <string name="schedule_bt_title_bluetooth">Trusted devices</string>
+    <string name="schedule_bt_title_schedules">Profile schedules</string>
+
+    <!-- Schedules: header -->
+    <string name="schedules_subtitle_off">Schedules are off</string>
+    <string name="schedules_subtitle_on">Switching profiles on a schedule</string>
+    <string name="schedules_master_switch">Switch profile on a schedule</string>
+    <string name="schedules_desc_off">The lock profile stays as you set it</string>
+    <string name="schedules_desc_on">The profile changes by itself when a schedule starts or ends</string>
+
+    <!-- Schedules: enable dialog -->
+    <string name="schedules_enable_title">Switch profiles on a schedule?</string>
+    <string name="schedules_enable_text">When a schedule below starts, its lock profile becomes active without asking for your credential. When it ends, the profile for outside schedules takes over.</string>
+    <string name="schedules_enable_supporting">Anyone holding your phone at those times gets the scheduled profile, so don\'t schedule a profile that locks fewer apps than you are comfortable with then.</string>
+    <string name="schedules_enable_confirm">Turn on</string>
+
+    <!-- Schedules: exact alarms -->
+    <string name="schedules_exact_title">Switches may be late</string>
+    <string name="schedules_exact_text">Without the Alarms &amp; reminders permission, Android can delay a switch by several minutes, longer while the phone is idle.</string>
+    <string name="schedules_exact_action">Allow</string>
+
+    <!-- Schedules: right now -->
+    <string name="schedules_now_header">Right now</string>
+    <string name="schedules_now_running">%1$s until %2$s</string>
+    <string name="schedules_now_running_desc">Schedule %1$s</string>
+    <string name="schedules_now_outside">No schedule is running</string>
+    <string name="schedules_now_next">Next: %1$s at %2$s</string>
+    <string name="schedules_now_no_next">No schedule will start</string>
+    <string name="schedules_now_fallback">Outside schedules: %1$s</string>
+    <string name="schedules_now_network_wins">You\'re on a linked network, so its profile wins over schedules for now</string>
+    <string name="schedules_now_off">Schedules are off, so nothing switches</string>
+
+    <!-- Schedules: default profile -->
+    <string name="schedules_default_header">Outside schedules</string>
+    <string name="schedules_default_title">Profile outside schedules</string>
+    <string name="schedules_default_summary">Used whenever no schedule is running</string>
+
+    <!-- Schedules: list -->
+    <string name="schedules_list_header">Schedules</string>
+    <string name="schedules_list_empty">No schedules yet. Add one to switch profiles at set times, for example your work profile on weekdays from 9 to 5.</string>
+    <string name="schedules_add">Add schedule</string>
+    <string name="schedules_rule_times">%1$s – %2$s</string>
+    <string name="schedules_rule_times_overnight">%1$s – %2$s next day</string>
+    <string name="schedules_rule_all_day">All day from %1$s</string>
+    <string name="schedules_rule_running">Running now</string>
+    <string name="schedules_days_every">Every day</string>
+    <string name="schedules_rule_deleted_note">This profile was deleted, so the schedule is ignored. Pick another one.</string>
+    <string name="schedules_remove_cd">Remove schedule</string>
+    <string name="schedules_removed">Schedule removed</string>
+
+    <!-- Schedules: editor -->
+    <string name="schedules_editor_add_title">New schedule</string>
+    <string name="schedules_editor_edit_title">Edit schedule</string>
+    <string name="schedules_editor_days">Days</string>
+    <string name="schedules_editor_start">Starts</string>
+    <string name="schedules_editor_end">Ends</string>
+    <string name="schedules_editor_overnight">Ends the next day</string>
+    <string name="schedules_editor_all_day">Same start and end: runs for a full day</string>
+    <string name="schedules_editor_no_days">Pick at least one day</string>
+    <string name="schedules_editor_save">Save</string>
+    <string name="schedules_time_picker_start">Start time</string>
+    <string name="schedules_time_picker_end">End time</string>
+    <string name="schedules_time_picker_ok">OK</string>
+
+    <!-- Schedules: precedence and footer -->
+    <string name="schedules_precedence_title">When schedules and networks disagree</string>
+    <string name="schedules_precedence_text">1. A linked network wins while you\'re connected to it.\n2. Otherwise, the schedule running now wins.\n3. With neither, the profile for other networks applies, then the profile outside schedules.</string>
+    <string name="schedules_footer">A schedule switches the profile when it starts, and the profile outside schedules takes over when it ends. Each start and end is applied once: if you switch profile yourself, it stays until the next start or end, or the next network change. A schedule that started while the phone was off is applied when it turns on. Times follow the phone\'s clock and time zone.</string>
+    <string name="network_profiles_schedules_note">Schedules are on too: a linked network beats a running schedule, and a running schedule beats the default profile above.</string>
+
+    <!-- Schedules: other screens -->
+    <string name="schedules_profiles_hint_on">Profiles also switch on a schedule</string>
+    <string name="schedules_profiles_hint_off">Switch profiles at set times</string>
+    <string name="schedules_settings_summary_off">Off</string>
+    <plurals name="schedules_settings_summary_count">
+        <item quantity="one">On · %d schedule</item>
+        <item quantity="other">On · %d schedules</item>
+    </plurals>
+
+    <!-- Bluetooth: header -->
+    <string name="bluetooth_subtitle_off">Bluetooth trust is off</string>
+    <string name="bluetooth_subtitle_on">Relaxes locking near trusted devices</string>
+    <string name="bluetooth_subtitle_relaxed">Relaxed while connected to %1$s</string>
+    <string name="bluetooth_master_switch">Trust Bluetooth devices</string>
+    <string name="bluetooth_desc_off">Bluetooth devices never relax locking</string>
+    <string name="bluetooth_desc_on">Locked apps open without your credential while a trusted device is connected</string>
+
+    <!-- Bluetooth: enable dialog -->
+    <string name="bluetooth_enable_title">Trust Bluetooth devices?</string>
+    <string name="bluetooth_enable_text">While your phone is unlocked and connected to a device below, locked apps open without asking for your credential.</string>
+    <string name="bluetooth_enable_supporting">This is weaker than trusted Wi-Fi. A device\'s Bluetooth address can be copied, and a connection reaches through walls and across a car park. App Lock Revived also checks that the link is encrypted with your pairing key, but anyone who gets that key from the device (a car\'s head unit, say) passes too. Only trust devices that stay with you or in places you control.</string>
+    <string name="bluetooth_enable_confirm">Trust devices</string>
+
+    <!-- Bluetooth: warning -->
+    <string name="bluetooth_warning_title">Weaker than trusted Wi-Fi</string>
+    <string name="bluetooth_warning_text">A Bluetooth address can be spoofed, and devices stay connected from further away than you might expect. Wi-Fi trust pinned to your router is much harder to fake. App Lock Revived\'s own lock and Two-step apps always ask, and nothing relaxes while your phone is locked.</string>
+
+    <!-- Bluetooth: problems -->
+    <string name="bluetooth_problem_permission_title">Allow nearby devices</string>
+    <string name="bluetooth_problem_permission_desc">Android needs the Nearby devices permission to list paired devices and see when they connect.</string>
+    <string name="bluetooth_problem_off_title">Bluetooth is off</string>
+    <string name="bluetooth_problem_off_desc">Trusted devices can\'t relax locking until Bluetooth is on.</string>
+    <string name="bluetooth_problem_unsupported_title">Can\'t check Bluetooth connections</string>
+    <string name="bluetooth_problem_unsupported_desc">This phone doesn\'t tell App Lock Revived whether a Bluetooth connection is encrypted, so no device is trusted.</string>
+    <string name="bluetooth_action_open_bluetooth">Bluetooth settings</string>
+    <string name="bluetooth_permission_denied">Nearby devices access was denied. Open app settings to allow it.</string>
+
+    <!-- Bluetooth: devices -->
+    <string name="bluetooth_saved_header">Trusted devices</string>
+    <string name="bluetooth_saved_empty">No devices trusted yet.</string>
+    <string name="bluetooth_saved_not_connected">Not connected</string>
+    <string name="bluetooth_saved_relaxing">Connected now · locking relaxed</string>
+    <string name="bluetooth_add">Add paired device</string>
+    <string name="bluetooth_added">“%1$s” is now trusted</string>
+    <string name="bluetooth_removed">“%1$s” is no longer trusted</string>
+    <string name="bluetooth_picker_title">Choose a paired device</string>
+    <string name="bluetooth_picker_empty">No other paired devices. Pair the device in Bluetooth settings first.</string>
+    <string name="bluetooth_picker_connected">Connected</string>
+    <string name="bluetooth_footer">Only paired devices can be trusted, and only while they are connected over an encrypted link. Locking relaxes only while the screen is unlocked; as soon as every trusted device disconnects, all apps lock again.</string>
+
+    <!-- Bluetooth: settings row -->
+    <string name="bluetooth_settings_title">Trusted Bluetooth devices</string>
+    <string name="bluetooth_settings_summary_off">Off</string>
+    <plurals name="bluetooth_settings_summary_count">
+        <item quantity="one">On · %d device</item>
+        <item quantity="other">On · %d devices</item>
+    </plurals>
+    <string name="bluetooth_settings_summary_relaxed">%1$s · Relaxed near “%2$s”</string>
+</resources>

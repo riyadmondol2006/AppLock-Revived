@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SignalWifiBad
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Wifi
@@ -127,6 +128,7 @@ internal fun LazyListScope.networkProfilesItems(
     state: NetworkProfilesUiState,
     profiles: List<LockProfile>,
     status: TrustedNetworkMonitor.Status,
+    schedulesEnabled: Boolean,
     onRequestEnable: () -> Unit,
     onLinked: (ssid: String, profileName: String) -> Unit,
 ) {
@@ -237,6 +239,20 @@ internal fun LazyListScope.networkProfilesItems(
         }
     }
 
+    if (schedulesEnabled) {
+        item(key = "np_schedules_note", contentType = "note") {
+            NoticeCard(
+                icon = Icons.Rounded.Schedule,
+                title = stringResource(R.string.schedules_precedence_title),
+                text = stringResource(R.string.network_profiles_schedules_note) + "\n\n" +
+                    stringResource(R.string.schedules_precedence_text),
+                modifier = Modifier
+                    .animateItem()
+                    .padding(top = 20.dp)
+            )
+        }
+    }
+
     item(key = "np_footer", contentType = "footer") {
         Text(
             text = stringResource(R.string.network_profiles_footer),
@@ -251,7 +267,7 @@ internal fun LazyListScope.networkProfilesItems(
 
 /** A text button that opens a menu of profiles; [noneLabel] adds a "no profile" entry. */
 @Composable
-private fun ProfileMenu(
+internal fun ProfileMenu(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     label: String,

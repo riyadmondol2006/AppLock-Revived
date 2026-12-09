@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import dev.riyadm.applock.core.schedule.ProfileAutomation
+import dev.riyadm.applock.core.schedule.ScheduleProfileSwitcher
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 
@@ -16,7 +18,9 @@ import dev.riyadm.applock.core.utils.appLockRepository
  *
  * A profile is applied once per connection: the last handled connection is remembered, so a
  * profile the user picks by hand stays until the network changes (or the rules are edited).
- * An unreadable network name never changes anything.
+ * An unreadable network name never changes anything. When schedules are on too, the profile is
+ * picked with [ProfileAutomation]: a linked network wins, then the schedule window in effect,
+ * then the default profiles.
  */
 internal object NetworkProfileSwitcher {
     private const val TAG = "NetworkProfileSwitcher"
@@ -75,21 +79,31 @@ internal object NetworkProfileSwitcher {
         if (!settings.isEnabled()) return
         val repository = context.appLockRepository()
         val state = repository.profiles.state.value
-        val decision = NetworkProfiles.decide(
+        val existing = state.profiles.mapTo(HashSet()) { it.id }
+        val network = NetworkProfiles.decide(
             situation = situation,
             rules = settings.getRules(),
             defaultProfileId = settings.getDefaultProfileId(),
-            existingProfileIds = state.profiles.mapTo(HashSet()) { it.id },
+            existingProfileIds = existing,
             sdkInt = Build.VERSION.SDK_INT
         )
+        // Schedules are folded in, so the same precedence holds whichever automation acts.
+        val schedule = ScheduleProfileSwitcher.currentDecision(context, existing)
+        val target = ProfileAutomation.resolve(
+            linkedNetworkProfileId = network.linkedProfileId,
+            scheduleProfileId = schedule?.windowProfileId,
+            networkDefaultProfileId = network.defaultProfileId,
+            scheduleDefaultProfileId = schedule?.fallbackProfileId
+        )
+        val decision = network.copy(targetProfileId = target?.profileId)
         when (NetworkProfiles.plan(decision, settings.getLastKey(), state.activeId)) {
             NetworkProfileAction.NONE -> Unit
-            NetworkProfileAction.REMEMBER -> settings.setLastKey(decision.situationKey)
+            NetworkProfileAction.REMEMBER -> settings.setLastKey(network.situationKey, network.linkedProfileId)
             NetworkProfileAction.SWITCH -> {
-                val target = decision.targetProfileId ?: return
-                if (repository.switchProfile(target)) {
-                    LogUtils.d(TAG, "Switched profile for the current network")
-                    settings.setLastKey(decision.situationKey)
+                val id = target?.profileId ?: return
+                if (repository.switchProfile(id)) {
+                    LogUtils.d(TAG, "Switched profile for the current network (${target.source})")
+                    settings.setLastKey(network.situationKey, network.linkedProfileId)
                 }
             }
         }

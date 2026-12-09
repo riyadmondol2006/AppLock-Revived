@@ -1,6 +1,7 @@
 package dev.riyadm.applock.features.profiles.ui
 
 import android.annotation.SuppressLint
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Timer
@@ -76,6 +78,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -87,6 +90,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.navigation.Screen
+import dev.riyadm.applock.core.schedule.ScheduleSettings
 import dev.riyadm.applock.core.trusted.NetworkProfileSettings
 import dev.riyadm.applock.core.ui.MorphingIconBadge
 import dev.riyadm.applock.core.utils.appLockRepository
@@ -217,8 +221,18 @@ fun ProfilesScreen(navController: NavController) {
             item(key = "network_hint", contentType = "hint") {
                 NetworkProfilesHint(
                     enabled = remember { NetworkProfileSettings(context).isEnabled() },
-                    onClick = { navController.navigate(Screen.TrustedNetworks.route) },
+                    onClick = { navController.navigate(Screen.TrustedNetworks.route("profiles")) },
                     modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            item(key = "schedule_hint", contentType = "hint") {
+                NetworkProfilesHint(
+                    enabled = remember { ScheduleSettings(context).isEnabled() },
+                    onClick = { navController.navigate(Screen.TrustedNetworks.route("schedules")) },
+                    modifier = Modifier.padding(top = 12.dp),
+                    icon = Icons.Rounded.Schedule,
+                    textOn = R.string.schedules_profiles_hint_on,
+                    textOff = R.string.schedules_profiles_hint_off
                 )
             }
         }
@@ -411,7 +425,14 @@ private fun ActiveBadge() {
 }
 
 @Composable
-private fun NetworkProfilesHint(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NetworkProfilesHint(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Rounded.SwapHoriz,
+    @StringRes textOn: Int = R.string.network_profiles_profiles_hint_on,
+    @StringRes textOff: Int = R.string.network_profiles_profiles_hint_off,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
@@ -424,15 +445,12 @@ private fun NetworkProfilesHint(enabled: Boolean, onClick: () -> Unit, modifier:
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Icon(
-                Icons.Rounded.SwapHoriz,
+                icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.tertiary
             )
             Text(
-                text = stringResource(
-                    if (enabled) R.string.network_profiles_profiles_hint_on
-                    else R.string.network_profiles_profiles_hint_off
-                ),
+                text = stringResource(if (enabled) textOn else textOff),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

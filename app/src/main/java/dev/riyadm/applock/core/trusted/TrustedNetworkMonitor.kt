@@ -33,12 +33,15 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
- * Tracks the connected Wi-Fi network and decides whether locked apps may open without
- * authentication because the device is on a network the user trusts.
+ * Tracks the connected Wi-Fi network and trusted Bluetooth devices, and decides whether locked
+ * apps may open without authentication because the device is on a network the user trusts or
+ * connected to a Bluetooth device the user trusts.
  *
  * Everything fails secure: no Wi-Fi, a redacted SSID/BSSID, a missing location permission,
  * location turned off, an open network, a keyguard that is showing or any error means
- * "not trusted". Losing trust clears every temporary unlock so apps re-lock at once.
+ * "not trusted". For Bluetooth, a missing "Nearby devices" permission, Bluetooth off, a device
+ * that is no longer paired or a link that isn't encrypted means the same. Losing trust (from
+ * every source) clears every temporary unlock so apps re-lock at once.
  *
  * The lock services register while they run; screens that show the current network
  * [watch] it while visible. All state changes happen on the main thread.
@@ -83,10 +86,15 @@ object TrustedNetworkMonitor {
         val wifiUnreadable: Boolean = false,
         /** The saved network the connection matches, if any. */
         val matchedNetwork: TrustedNetwork? = null,
-        /** True while locking is actually relaxed (feature on, lock service running, match). */
+        /** True while locking is actually relaxed by Wi-Fi (feature on, lock service running, match). */
         val relaxed: Boolean = false,
+        /** Trusted Bluetooth devices, which relax locking on their own. */
+        val bluetooth: BluetoothStatus = BluetoothStatus(),
     ) {
         val relaxedSsid: String? get() = if (relaxed) matchedNetwork?.displayName else null
+
+        /** True while locking is relaxed by any trusted source. */
+        val anyRelaxed: Boolean get() = relaxed || bluetooth.relaxed
     }
 
     private val _status = MutableStateFlow(Status())
@@ -104,6 +112,15 @@ object TrustedNetworkMonitor {
 
     private var profileSettings: NetworkProfileSettings? = null
 
+    @Volatile
+    private var bluetoothSettings: TrustedBluetoothSettings? = null
+
+    private val bluetooth = TrustedBluetoothTracker { update() }
+
+    /** True while the Wi-Fi callback runs, so [status] describes the current connection. */
+    @Volatile
+    private var wifiListening = false
+
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var locationReceiver: BroadcastReceiver? = null
     private val wifiNetworks = LinkedHashMap<Network, WifiInfo?>()
@@ -117,9 +134,19 @@ object TrustedNetworkMonitor {
         update()
     }
 
-    /** Read from any thread by the lock backends. */
+    /** Read from any thread by the lock backends: Wi-Fi or Bluetooth relaxes locking. */
     @Volatile
     private var trusted = false
+
+    @Volatile
+    private var wifiTrusted = false
+
+    @Volatile
+    private var bluetoothTrusted = false
+
+    /** The trusted Bluetooth device that relaxes locking, re-checked by [isTrusted]. */
+    @Volatile
+    private var bluetoothAddress: String? = null
 
     @Volatile
     private var lastVerifiedAt = 0L
@@ -137,7 +164,7 @@ object TrustedNetworkMonitor {
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TrustedNetworkSettings.KEY_ENABLED || key == TrustedNetworkSettings.KEY_NETWORKS ||
-            key == null || key in NetworkProfileSettings.WATCHED_KEYS
+            key == null || key in NetworkProfileSettings.WATCHED_KEYS || key in TrustedBluetoothSettings.WATCHED_KEYS
         ) {
             runOnMain { update() }
         }
@@ -216,18 +243,23 @@ object TrustedNetworkMonitor {
         if (!trusted) return false
         return try {
             val context = appContext ?: return false
-            val currentSettings = settings ?: return false
-            if (!currentSettings.isEnabled()) {
+            val wifiOn = wifiTrusted && settings?.isEnabled() == true
+            val bluetoothOn = bluetoothTrusted && bluetoothSettings?.isEnabled() == true
+            if (!wifiOn && !bluetoothOn) {
                 invalidate()
                 return false
             }
             val now = SystemClock.elapsedRealtime()
             if (now - lastVerifiedAt >= REVERIFY_MS) {
                 keyguardSeenUnlocked = false
-                if (locationProblem(context) != null) {
+                val wifiStill = wifiOn && locationProblem(context) == null
+                val bluetoothStill = bluetoothOn && BluetoothLinks.stillConnected(context, bluetoothAddress)
+                if (!wifiStill && !bluetoothStill) {
                     invalidate()
                     return false
                 }
+                // One source lapsed while the other still holds: refresh the published status.
+                if (wifiStill != wifiOn || bluetoothStill != bluetoothOn) runOnMain { update() }
                 lastVerifiedAt = now
             }
             if (!keyguardSeenUnlocked) {
@@ -251,6 +283,7 @@ object TrustedNetworkMonitor {
         val app = context.applicationContext
         appContext = app
         profileSettings = NetworkProfileSettings(app)
+        bluetoothSettings = TrustedBluetoothSettings(app)
         settings = TrustedNetworkSettings(app).also { it.registerListener(prefsListener) }
     }
 
@@ -258,8 +291,9 @@ object TrustedNetworkMonitor {
         val context = appContext ?: return
         val currentSettings = settings ?: return
         val currentProfileSettings = profileSettings ?: return
+        val currentBluetoothSettings = bluetoothSettings ?: return
         var listening = false
-        val newStatus = try {
+        val wifiStatus = try {
             val enabled = currentSettings.isEnabled()
             val profilesEnabled = currentProfileSettings.isEnabled()
             val active = viewers.isNotEmpty() ||
@@ -272,11 +306,18 @@ object TrustedNetworkMonitor {
             listening = false
             Status(enabled = false)
         }
+        wifiListening = listening
+        val newStatus = wifiStatus.copy(bluetooth = bluetoothStatus(context, currentBluetoothSettings))
 
-        val nowTrusted = newStatus.relaxed
+        val nowWifi = newStatus.relaxed
+        val nowBluetooth = newStatus.bluetooth.relaxed
+        val nowTrusted = nowWifi || nowBluetooth
         val wasTrusted = reportedTrusted
         reportedTrusted = nowTrusted
         lastVerifiedAt = SystemClock.elapsedRealtime()
+        wifiTrusted = nowWifi
+        bluetoothTrusted = nowBluetooth
+        bluetoothAddress = if (nowBluetooth) newStatus.bluetooth.matchedDevice?.address else null
         trusted = nowTrusted
         _status.value = newStatus
         try {
@@ -286,7 +327,14 @@ object TrustedNetworkMonitor {
         }
 
         if (wasTrusted != nowTrusted) {
-            LogUtils.d(TAG, if (nowTrusted) "On a trusted network" else "Left trusted network")
+            LogUtils.d(
+                TAG,
+                when {
+                    !nowTrusted -> "Left trusted network or device"
+                    nowWifi -> "On a trusted network"
+                    else -> "Connected to a trusted Bluetooth device"
+                }
+            )
         }
         if (wasTrusted && !nowTrusted) {
             // Re-lock everything right away: apps opened while trusted were never unlocked.
@@ -294,6 +342,42 @@ object TrustedNetworkMonitor {
             AppLockManager.lockAllNow(closeApps = false)
         }
     }
+
+    /** Listens for Bluetooth only while it can matter: trust is on with a lock service, or a screen shows it. */
+    private fun bluetoothStatus(context: Context, settings: TrustedBluetoothSettings): BluetoothStatus {
+        val enabled = try {
+            settings.isEnabled()
+        } catch (_: Exception) {
+            false
+        }
+        val active = viewers.isNotEmpty() || (enabled && serviceOwners.isNotEmpty())
+        if (!active) {
+            bluetooth.stop(context)
+            return BluetoothStatus(enabled = enabled)
+        }
+        return try {
+            bluetooth.start(context)
+            val saved = settings.getDevices()
+            val reading = bluetooth.read(context, saved)
+            BluetoothStatus(
+                enabled = enabled,
+                problem = reading.problem,
+                connectedAddresses = reading.connected,
+                matchedDevice = reading.matched,
+                relaxed = BluetoothTrust.relaxes(enabled, serviceOwners.isNotEmpty(), reading.problem, reading.matched)
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to evaluate trusted Bluetooth devices", e)
+            BluetoothStatus(enabled = enabled, problem = BluetoothProblem.UNSUPPORTED)
+        }
+    }
+
+    /**
+     * The Wi-Fi connection as network profiles see it, or null when the monitor isn't following
+     * it right now. Main thread.
+     */
+    internal fun currentNetworkSituation(): NetworkSituation? =
+        if (wifiListening) NetworkProfileSwitcher.situationOf(_status.value) else null
 
     private fun computeStatus(context: Context, enabled: Boolean, settings: TrustedNetworkSettings): Status {
         val permissionProblem = locationProblem(context)

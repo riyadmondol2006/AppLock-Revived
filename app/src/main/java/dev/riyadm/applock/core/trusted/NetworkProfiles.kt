@@ -22,9 +22,17 @@ sealed interface NetworkSituation {
 /**
  * [situationKey] names the connection that was evaluated (null when it couldn't be read, so
  * nothing is remembered). [targetProfileId] is the profile that should be active, or null to
- * leave the active profile alone.
+ * leave the active profile alone. [linked] is true when it comes from a linked network rather
+ * than the default profile, which matters when schedules want another profile.
  */
-data class NetworkProfileDecision(val situationKey: String?, val targetProfileId: String?)
+data class NetworkProfileDecision(
+    val situationKey: String?,
+    val targetProfileId: String?,
+    val linked: Boolean = false,
+) {
+    val linkedProfileId: String? get() = targetProfileId?.takeIf { linked }
+    val defaultProfileId: String? get() = targetProfileId?.takeUnless { linked }
+}
 
 enum class NetworkProfileAction { NONE, REMEMBER, SWITCH }
 
@@ -60,13 +68,14 @@ internal object NetworkProfiles {
                 val mapped = situation.connections.map { wifi ->
                     liveRules.firstOrNull { WifiTrust.matches(it.network, wifi, sdkInt) }?.profileId
                 }.toSet()
-                val target = when {
+                when {
                     // Two connections that disagree: don't guess.
-                    mapped.filterNotNull().size > 1 -> return NetworkProfileDecision(key, null)
-                    mapped.filterNotNull().size == 1 && null !in mapped -> mapped.first()
-                    else -> default
+                    mapped.filterNotNull().size > 1 -> NetworkProfileDecision(key, null)
+                    mapped.filterNotNull().size == 1 && null !in mapped ->
+                        NetworkProfileDecision(key, mapped.first(), linked = true)
+
+                    else -> NetworkProfileDecision(key, default)
                 }
-                NetworkProfileDecision(key, target)
             }
         }
     }

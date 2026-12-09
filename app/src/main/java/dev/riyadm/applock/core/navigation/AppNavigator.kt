@@ -132,8 +132,17 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             ProfilesScreen(navController)
         }
 
-        composable(Screen.TrustedNetworks.route) {
-            TrustedNetworksScreen(navController)
+        composable(
+            Screen.TrustedNetworks.pattern,
+            arguments = listOf(
+                navArgument(Screen.TrustedNetworks.ARG_TAB) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { entry ->
+            TrustedNetworksScreen(navController, entry.arguments?.getString(Screen.TrustedNetworks.ARG_TAB))
         }
 
         composable(Screen.IntruderPhotos.route) {

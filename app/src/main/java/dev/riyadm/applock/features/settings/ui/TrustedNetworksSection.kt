@@ -2,6 +2,8 @@ package dev.riyadm.applock.features.settings.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiLock
 import androidx.compose.material.icons.rounded.WifiPassword
@@ -20,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.schedule.ScheduleSettings
+import dev.riyadm.applock.core.trusted.TrustedBluetoothSettings
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor.Problem
 import dev.riyadm.applock.core.trusted.TrustedNetworkSettings
@@ -28,18 +32,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Settings rows for trusted Wi-Fi and automation. Opening the trusted networks screen is left to
- * the caller so the section doesn't depend on navigation.
+ * Settings rows for trusted Wi-Fi, trusted Bluetooth devices, profile schedules and automation.
+ * Opening the trusted networks screen (on a given tab, or the Wi-Fi one for null) is left to the
+ * caller so the section doesn't depend on navigation.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TrustedNetworksSection(onOpenTrustedNetworks: () -> Unit) {
+fun TrustedNetworksSection(onOpenTrustedNetworks: (tab: String?) -> Unit) {
     val context = LocalContext.current
     val settings = remember(context) { TrustedNetworkSettings(context) }
+    val bluetoothSettings = remember(context) { TrustedBluetoothSettings(context) }
+    val scheduleSettings = remember(context) { ScheduleSettings(context) }
     val status by TrustedNetworkMonitor.status.collectAsStateWithLifecycle()
 
     var enabled by remember { mutableStateOf(settings.isEnabled()) }
     var networkCount by remember { mutableIntStateOf(0) }
+    var bluetoothEnabled by remember { mutableStateOf(false) }
+    var bluetoothCount by remember { mutableIntStateOf(0) }
+    var schedulesEnabled by remember { mutableStateOf(false) }
+    var scheduleCount by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var resumeCount by remember { mutableIntStateOf(0) }
     var showEnableDialog by remember { mutableStateOf(false) }
@@ -56,6 +67,14 @@ fun TrustedNetworksSection(onOpenTrustedNetworks: () -> Unit) {
         }
         networkCount = count
         problem = currentProblem ?: status.problem
+        val (bluetooth, schedules) = withContext(Dispatchers.Default) {
+            (bluetoothSettings.isEnabled() to bluetoothSettings.getDevices().size) to
+                (scheduleSettings.isEnabled() to scheduleSettings.getRules().size)
+        }
+        bluetoothEnabled = bluetooth.first
+        bluetoothCount = bluetooth.second
+        schedulesEnabled = schedules.first
+        scheduleCount = schedules.second
     }
 
     if (showEnableDialog) {
@@ -64,7 +83,7 @@ fun TrustedNetworksSection(onOpenTrustedNetworks: () -> Unit) {
                 showEnableDialog = false
                 settings.setEnabled(true)
                 enabled = true
-                if (networkCount == 0 || problem != null) onOpenTrustedNetworks()
+                if (networkCount == 0 || problem != null) onOpenTrustedNetworks(null)
             },
             onDismiss = { showEnableDialog = false }
         )
@@ -118,7 +137,37 @@ fun TrustedNetworksSection(onOpenTrustedNetworks: () -> Unit) {
                     summary = if (relaxedSsid != null) {
                         stringResource(R.string.trusted_networks_summary_relaxed, count, relaxedSsid)
                     } else count,
-                    onClick = onOpenTrustedNetworks,
+                    onClick = { onOpenTrustedNetworks(null) },
+                    accent = SettingsAccent.Tertiary
+                )
+            }
+            item { shapes ->
+                val relaxedDevice = status.bluetooth.relaxedDeviceName
+                val count = pluralStringResource(R.plurals.bluetooth_settings_summary_count, bluetoothCount, bluetoothCount)
+                ActionSettingItem(
+                    shapes = shapes,
+                    icon = Icons.Rounded.Bluetooth,
+                    title = stringResource(R.string.bluetooth_settings_title),
+                    summary = when {
+                        !bluetoothEnabled -> stringResource(R.string.bluetooth_settings_summary_off)
+                        relaxedDevice != null -> stringResource(R.string.bluetooth_settings_summary_relaxed, count, relaxedDevice)
+                        else -> count
+                    },
+                    onClick = { onOpenTrustedNetworks(TrustedTabs.ID_BLUETOOTH) },
+                    accent = SettingsAccent.Tertiary
+                )
+            }
+            item { shapes ->
+                ActionSettingItem(
+                    shapes = shapes,
+                    icon = Icons.Rounded.Schedule,
+                    title = stringResource(R.string.schedule_bt_title_schedules),
+                    summary = if (schedulesEnabled) {
+                        pluralStringResource(R.plurals.schedules_settings_summary_count, scheduleCount, scheduleCount)
+                    } else {
+                        stringResource(R.string.schedules_settings_summary_off)
+                    },
+                    onClick = { onOpenTrustedNetworks(TrustedTabs.ID_SCHEDULES) },
                     accent = SettingsAccent.Tertiary
                 )
             }

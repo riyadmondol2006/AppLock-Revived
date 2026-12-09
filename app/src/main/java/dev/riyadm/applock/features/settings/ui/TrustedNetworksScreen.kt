@@ -49,7 +49,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +86,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.schedule.ScheduleRule
+import dev.riyadm.applock.core.trusted.BluetoothLinks
 import dev.riyadm.applock.core.trusted.NetworkProfileSettings
+import dev.riyadm.applock.core.trusted.NetworkProfileSwitcher
+import dev.riyadm.applock.core.trusted.NetworkProfiles
+import dev.riyadm.applock.core.trusted.PairedDevice
 import dev.riyadm.applock.core.trusted.TrustedNetwork
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor.Problem
@@ -95,11 +101,27 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.core.utils.openAppInfoSettings
 import dev.riyadm.applock.ui.components.ExpressivePermissionDialog
 import dev.riyadm.applock.ui.components.ExpressiveShapeIcon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
+
+/** Tabs of the trusted networks screen, addressable by id from navigation. */
+internal object TrustedTabs {
+    const val WIFI = 0
+    const val BLUETOOTH = 1
+    const val PROFILES = 2
+    const val SCHEDULES = 3
+
+    const val ID_BLUETOOTH = "bluetooth"
+    const val ID_SCHEDULES = "schedules"
+    private val ids = listOf("wifi", ID_BLUETOOTH, "profiles", ID_SCHEDULES)
+
+    fun indexOf(id: String?): Int = ids.indexOf(id).coerceAtLeast(0)
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TrustedNetworksScreen(navController: NavController) {
+fun TrustedNetworksScreen(navController: NavController, initialTab: String? = null) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val settings = remember(context) { TrustedNetworkSettings(context) }
@@ -111,14 +133,23 @@ fun TrustedNetworksScreen(navController: NavController) {
     var networks by remember { mutableStateOf(settings.getNetworks()) }
     var showEnableDialog by remember { mutableStateOf(false) }
     var showProfilesEnableDialog by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(TrustedTabs.indexOf(initialTab)) }
     val profileState = rememberNetworkProfilesState(remember(context) { NetworkProfileSettings(context) })
     val lockProfiles by remember(context) { context.appLockRepository().profiles.state }
         .collectAsStateWithLifecycle()
+    val bluetoothState = rememberTrustedBluetoothState(context)
+    var showBluetoothEnableDialog by remember { mutableStateOf(false) }
+    var pickerDevices by remember { mutableStateOf<List<PairedDevice>?>(null) }
+    val scheduleState = rememberProfileSchedulesState(context)
+    var showSchedulesEnableDialog by remember { mutableStateOf(false) }
+    var editorRule by remember { mutableStateOf<ScheduleRule?>(null) }
+    var editorIsNew by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var showBackgroundDialog by remember { mutableStateOf(false) }
     val viewer = remember { Any() }
     val deniedText = stringResource(R.string.trusted_permission_denied)
+    val bluetoothDeniedText = stringResource(R.string.bluetooth_permission_denied)
     val openSettingsText = stringResource(R.string.trusted_action_open_settings)
     val undoText = stringResource(R.string.trusted_undo)
     val resources = LocalResources.current
@@ -127,17 +158,36 @@ fun TrustedNetworksScreen(navController: NavController) {
         enabled = settings.isEnabled()
         networks = settings.getNetworks()
         profileState.reload()
+        bluetoothState.reload()
+        scheduleState.reload()
+        now = ZonedDateTime.now()
         TrustedNetworkMonitor.watch(context, viewer)
         // Permissions may have changed in system settings meanwhile.
         TrustedNetworkMonitor.refresh()
         onPauseOrDispose { TrustedNetworkMonitor.unwatch(viewer) }
     }
 
-    fun showDeniedMessage() {
+    // The "Right now" card follows the clock while the schedules tab is open.
+    LaunchedEffect(tab == TrustedTabs.SCHEDULES) {
+        if (tab != TrustedTabs.SCHEDULES) return@LaunchedEffect
+        while (true) {
+            now = ZonedDateTime.now()
+            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+        }
+    }
+
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    fun showDeniedMessage(message: String = deniedText) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
-                message = deniedText,
+                message = message,
                 actionLabel = openSettingsText,
                 withDismissAction = true,
                 duration = SnackbarDuration.Long
@@ -164,7 +214,86 @@ fun TrustedNetworksScreen(navController: NavController) {
         }
     }
 
+    fun openDevicePicker() {
+        val trusted = bluetoothState.devices.mapTo(HashSet()) { it.address }
+        pickerDevices = BluetoothLinks.pairedDevices(context).filterNot { it.address in trusted }
+    }
+
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        TrustedNetworkMonitor.refresh()
+        if (granted) {
+            if (bluetoothState.devices.isEmpty()) openDevicePicker()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !activity.canAskAgain(Manifest.permission.BLUETOOTH_CONNECT)
+        ) {
+            showDeniedMessage(bluetoothDeniedText)
+        }
+    }
+
+    fun requestBluetoothPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+    }
+
     val backgroundLabel = remember(context) { context.backgroundPermissionLabel() }
+
+    if (showBluetoothEnableDialog) {
+        TrustedBluetoothEnableDialog(
+            onConfirm = {
+                showBluetoothEnableDialog = false
+                bluetoothState.turn(true)
+                // Ask for "Nearby devices" right away, then offer the paired devices.
+                when {
+                    !BluetoothLinks.hasPermission(context) -> requestBluetoothPermission()
+                    bluetoothState.devices.isEmpty() -> openDevicePicker()
+                }
+            },
+            onDismiss = { showBluetoothEnableDialog = false }
+        )
+    }
+
+    pickerDevices?.let { devices ->
+        BluetoothDevicePickerDialog(
+            devices = devices,
+            onPick = { device ->
+                pickerDevices = null
+                bluetoothState.add(device)
+                showMessage(resources.getString(R.string.bluetooth_added, device.name))
+            },
+            onOpenBluetoothSettings = {
+                pickerDevices = null
+                openBluetoothSettings(context)
+            },
+            onDismiss = { pickerDevices = null }
+        )
+    }
+
+    if (showSchedulesEnableDialog) {
+        SchedulesEnableDialog(
+            onConfirm = {
+                showSchedulesEnableDialog = false
+                scheduleState.turn(true)
+            },
+            onDismiss = { showSchedulesEnableDialog = false }
+        )
+    }
+
+    editorRule?.let { rule ->
+        ScheduleRuleEditor(
+            initial = rule,
+            isNew = editorIsNew,
+            profiles = lockProfiles.profiles,
+            onSave = { saved ->
+                editorRule = null
+                scheduleState.saveRule(saved)
+                now = ZonedDateTime.now()
+            },
+            onDismiss = { editorRule = null }
+        )
+    }
 
     if (showEnableDialog) {
         TrustedWifiEnableDialog(
@@ -297,6 +426,18 @@ fun TrustedNetworksScreen(navController: NavController) {
     val layoutDirection = LocalLayoutDirection.current
     val onBack = dropUnlessResumed { navController.popBackStack() }
     val relaxedSsid = status.relaxedSsid
+    val relaxedDevice = status.bluetooth.relaxedDeviceName
+    val linkedNetworkProfile = remember(status, profileState.enabled, profileState.rules, lockProfiles) {
+        if (!profileState.enabled) return@remember null
+        val existing = lockProfiles.profiles.mapTo(HashSet()) { it.id }
+        NetworkProfiles.decide(
+            situation = NetworkProfileSwitcher.situationOf(status),
+            rules = profileState.rules,
+            defaultProfileId = profileState.defaultProfileId,
+            existingProfileIds = existing,
+            sdkInt = Build.VERSION.SDK_INT
+        ).linkedProfileId?.let { id -> lockProfiles.profiles.firstOrNull { it.id == id } }
+    }
 
     Scaffold(
         modifier = Modifier
@@ -304,14 +445,33 @@ fun TrustedNetworksScreen(navController: NavController) {
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.trusted_networks_title)) },
+                title = {
+                    Text(
+                        stringResource(
+                            when (tab) {
+                                TrustedTabs.BLUETOOTH -> R.string.schedule_bt_title_bluetooth
+                                TrustedTabs.SCHEDULES -> R.string.schedule_bt_title_schedules
+                                else -> R.string.trusted_networks_title
+                            }
+                        )
+                    )
+                },
                 subtitle = {
                     Text(
                         when {
-                            tab == 1 -> stringResource(
+                            tab == TrustedTabs.PROFILES -> stringResource(
                                 if (profileState.enabled) R.string.network_profiles_subtitle_on
                                 else R.string.network_profiles_subtitle_off
                             )
+                            tab == TrustedTabs.SCHEDULES -> stringResource(
+                                if (scheduleState.enabled) R.string.schedules_subtitle_on
+                                else R.string.schedules_subtitle_off
+                            )
+                            tab == TrustedTabs.BLUETOOTH -> when {
+                                !bluetoothState.enabled -> stringResource(R.string.bluetooth_subtitle_off)
+                                relaxedDevice != null -> stringResource(R.string.bluetooth_subtitle_relaxed, relaxedDevice)
+                                else -> stringResource(R.string.bluetooth_subtitle_on)
+                            }
                             !enabled -> stringResource(R.string.trusted_screen_subtitle_off)
                             relaxedSsid != null -> stringResource(R.string.trusted_screen_subtitle_relaxed, relaxedSsid)
                             else -> stringResource(R.string.trusted_screen_subtitle_on)
@@ -347,25 +507,28 @@ fun TrustedNetworksScreen(navController: NavController) {
                 )
             ) {
                 item(key = "tabs", contentType = "tabs") {
-                    PrimaryTabRow(
+                    PrimaryScrollableTabRow(
                         selectedTabIndex = tab,
                         containerColor = MaterialTheme.colorScheme.surface,
+                        edgePadding = 0.dp,
                         modifier = Modifier.padding(bottom = 12.dp)
                     ) {
-                        Tab(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            text = { Text(stringResource(R.string.network_profiles_tab_trusted)) }
-                        )
-                        Tab(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            text = { Text(stringResource(R.string.network_profiles_tab_profiles)) }
-                        )
+                        listOf(
+                            R.string.network_profiles_tab_trusted,
+                            R.string.schedule_bt_tab_bluetooth,
+                            R.string.network_profiles_tab_profiles,
+                            R.string.schedule_bt_tab_schedules
+                        ).forEachIndexed { index, label ->
+                            Tab(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                text = { Text(stringResource(label)) }
+                            )
+                        }
                     }
                 }
 
-                if (tab == 0) {
+                if (tab == TrustedTabs.WIFI) {
                 item(key = "master", contentType = "master") {
                     SettingsGroup(title = null, modifier = Modifier.animateItem()) {
                         item { shapes ->
@@ -393,7 +556,8 @@ fun TrustedNetworksScreen(navController: NavController) {
                 }
                 }
 
-                val problem = status.problem
+                // Location problems only matter to the Wi-Fi tabs.
+                val problem = status.problem?.takeIf { tab == TrustedTabs.WIFI || tab == TrustedTabs.PROFILES }
                 if (problem != null) {
                     item(key = "problem", contentType = "problem") {
                         ProblemCard(
@@ -406,7 +570,7 @@ fun TrustedNetworksScreen(navController: NavController) {
                     }
                 }
 
-                if (tab == 0) {
+                if (tab == TrustedTabs.WIFI) {
                     item(key = "current_header", contentType = "header") {
                         SettingsSectionHeader(
                             stringResource(R.string.trusted_current_header),
@@ -469,11 +633,62 @@ fun TrustedNetworksScreen(navController: NavController) {
                                 .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                         )
                     }
+                } else if (tab == TrustedTabs.BLUETOOTH) {
+                    trustedBluetoothItems(
+                        state = bluetoothState,
+                        status = status.bluetooth,
+                        onRequestEnable = { showBluetoothEnableDialog = true },
+                        onRequestPermission = ::requestBluetoothPermission,
+                        onOpenBluetoothSettings = { openBluetoothSettings(context) },
+                        onAdd = ::openDevicePicker,
+                        onRemove = { device ->
+                            bluetoothState.remove(device)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val result = snackbarHostState.showSnackbar(
+                                    message = resources.getString(R.string.bluetooth_removed, device.name),
+                                    actionLabel = undoText,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) bluetoothState.restore(device)
+                            }
+                        }
+                    )
+                } else if (tab == TrustedTabs.SCHEDULES) {
+                    profileScheduleItems(
+                        state = scheduleState,
+                        profiles = lockProfiles.profiles,
+                        now = now,
+                        linkedNetworkProfile = linkedNetworkProfile,
+                        onRequestEnable = { showSchedulesEnableDialog = true },
+                        onAdd = {
+                            editorIsNew = true
+                            editorRule = newScheduleTemplate(lockProfiles.profiles, lockProfiles.activeId)
+                        },
+                        onEdit = { rule ->
+                            editorIsNew = false
+                            editorRule = rule
+                        },
+                        onRemove = { rule ->
+                            scheduleState.removeRule(rule)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val result = snackbarHostState.showSnackbar(
+                                    message = resources.getString(R.string.schedules_removed),
+                                    actionLabel = undoText,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) scheduleState.saveRule(rule)
+                            }
+                        },
+                        onAllowExact = { openExactAlarmSettings(context) }
+                    )
                 } else {
                     networkProfilesItems(
                         state = profileState,
                         profiles = lockProfiles.profiles,
                         status = status,
+                        schedulesEnabled = scheduleState.enabled,
                         onRequestEnable = { showProfilesEnableDialog = true },
                         onLinked = { ssid, profileName ->
                             scope.launch {
