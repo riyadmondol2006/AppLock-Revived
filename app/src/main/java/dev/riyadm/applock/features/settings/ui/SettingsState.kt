@@ -18,6 +18,7 @@ class SettingsState(private val repository: AppLockRepository) {
         repository::setBiometricAutoPromptEnabled
     )
     var scrambleKeypad by pref(repository.isScrambleKeypadEnabled(), repository::setScrambleKeypadEnabled)
+    var invisiblePattern by pref(repository.isInvisiblePatternEnabled(), repository::setInvisiblePatternEnabled)
     var disableHaptics by pref(repository.shouldDisableHaptics(), repository::setDisableHaptics)
     var autoUnlock by pref(repository.isAutoUnlockEnabled(), repository::setAutoUnlockEnabled)
     var unlockDuration by pref(repository.getGlobalUnlockTimeDuration(), repository::setUnlockTimeDuration)
@@ -41,6 +42,9 @@ class SettingsState(private val repository: AppLockRepository) {
 
     val lockType: String = repository.getLockType()
 
+    private val hasRecoveryCodeState = mutableStateOf(repository.hasRecoveryCode())
+    val hasRecoveryCode: Boolean get() = hasRecoveryCodeState.value
+
     fun onBackendChanged(backend: BackendImplementation) {
         backendState.value = backend
     }
@@ -49,6 +53,7 @@ class SettingsState(private val repository: AppLockRepository) {
     fun refreshExternal() {
         antiUninstallState.value = repository.isAntiUninstallEnabled()
         backendState.value = repository.getBackendImplementation()
+        hasRecoveryCodeState.value = repository.hasRecoveryCode()
     }
 
     private class Pref<T>(initial: T, private val save: (T) -> Unit) : ReadWriteProperty<Any?, T> {

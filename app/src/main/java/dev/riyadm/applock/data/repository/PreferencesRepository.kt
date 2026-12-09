@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import dev.riyadm.applock.core.utils.SecurityUtils
 import dev.riyadm.applock.features.notifications.AppHideMode
 import dev.riyadm.applock.features.notifications.HideNotificationsPolicy
+import dev.riyadm.applock.features.recovery.domain.RecoveryCode
 
 /**
  * Repository for managing application preferences and settings.
@@ -79,6 +80,27 @@ class PreferencesRepository(context: Context) {
         }
         return false
     }
+
+    // Recovery code: only its PBKDF2 hash is kept, next to the credential, and never exported.
+    fun hasRecoveryCode(): Boolean = !appLockPrefs.getString(KEY_RECOVERY_CODE, null).isNullOrBlank()
+
+    /**
+     * Creates a new recovery code, replacing (and so invalidating) any earlier one, and returns
+     * it. The plain code is not kept anywhere; the caller shows it once.
+     */
+    @Synchronized
+    fun createRecoveryCode(): String {
+        val code = RecoveryCode.generate()
+        appLockPrefs.edit(commit = true) { putString(KEY_RECOVERY_CODE, RecoveryCode.hash(code)) }
+        return code
+    }
+
+    fun verifyRecoveryCode(input: String): Boolean =
+        RecoveryCode.verify(input, appLockPrefs.getString(KEY_RECOVERY_CODE, null))
+
+    fun isRecoveryPromptDismissed(): Boolean = settingsPrefs.getBoolean(KEY_RECOVERY_PROMPT_DISMISSED, false)
+    fun setRecoveryPromptDismissed(dismissed: Boolean) =
+        settingsPrefs.edit { putBoolean(KEY_RECOVERY_PROMPT_DISMISSED, dismissed) }
 
     fun setLockType(lockType: String) {
         settingsPrefs.edit(commit = true) { putString(KEY_LOCK_TYPE, lockType) }
@@ -207,6 +229,11 @@ class PreferencesRepository(context: Context) {
     fun isScrambleKeypadEnabled(): Boolean = settingsPrefs.getBoolean(KEY_SCRAMBLE_KEYPAD, false)
     fun setScrambleKeypadEnabled(enabled: Boolean) =
         settingsPrefs.edit { putBoolean(KEY_SCRAMBLE_KEYPAD, enabled) }
+
+    /** Pattern lock screens hide the drawn path and highlighted dots. */
+    fun isInvisiblePatternEnabled(): Boolean = settingsPrefs.getBoolean(KEY_INVISIBLE_PATTERN, false)
+    fun setInvisiblePatternEnabled(enabled: Boolean) =
+        settingsPrefs.edit { putBoolean(KEY_INVISIBLE_PATTERN, enabled) }
 
     fun isBiometricAutoPromptEnabled(): Boolean =
         settingsPrefs.getBoolean(KEY_BIOMETRIC_AUTO_PROMPT, true)
@@ -401,6 +428,9 @@ class PreferencesRepository(context: Context) {
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AMOLED_BLACK = "amoled_black"
         private const val KEY_SCRAMBLE_KEYPAD = "scramble_keypad"
+        private const val KEY_INVISIBLE_PATTERN = "invisible_pattern"
+        private const val KEY_RECOVERY_CODE = "recovery_code_hash"
+        private const val KEY_RECOVERY_PROMPT_DISMISSED = "recovery_code_prompt_dismissed"
         private const val KEY_BIOMETRIC_AUTO_PROMPT = "biometric_auto_prompt"
         private const val KEY_AUTO_LOCK_NEW_APPS = "auto_lock_new_apps"
         private const val KEY_UNLOCK_LOG = "unlock_log_enabled"
@@ -424,7 +454,7 @@ class PreferencesRepository(context: Context) {
         private val BOOLEAN_SETTINGS_KEYS = setOf(
             KEY_BIOMETRIC_AUTH_ENABLED, KEY_DISABLE_HAPTICS, KEY_USE_MAX_BRIGHTNESS,
             KEY_APPLOCK_ENABLED, KEY_AUTO_UNLOCK, KEY_SHOW_SYSTEM_APPS, KEY_DYNAMIC_COLOR,
-            KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_BIOMETRIC_AUTO_PROMPT,
+            KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_INVISIBLE_PATTERN, KEY_BIOMETRIC_AUTO_PROMPT,
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE,
             KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS
@@ -436,7 +466,7 @@ class PreferencesRepository(context: Context) {
             KEY_BIOMETRIC_AUTH_ENABLED, KEY_DISABLE_HAPTICS, KEY_USE_MAX_BRIGHTNESS,
             KEY_UNLOCK_TIME_DURATION, KEY_BACKEND_IMPLEMENTATION, KEY_APPLOCK_ENABLED,
             KEY_AUTO_UNLOCK, KEY_SHOW_SYSTEM_APPS, KEY_THEME_MODE, KEY_DYNAMIC_COLOR,
-            KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_BIOMETRIC_AUTO_PROMPT,
+            KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_INVISIBLE_PATTERN, KEY_BIOMETRIC_AUTO_PROMPT,
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_MAX_FAILED_ATTEMPTS,
             KEY_LOCKOUT_DURATION, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE, KEY_HIDE_NOTIFICATIONS_APP_MODES,

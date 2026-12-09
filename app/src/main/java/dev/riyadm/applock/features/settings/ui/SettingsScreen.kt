@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockClock
 import androidx.compose.material.icons.rounded.ManageHistory
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.ShieldMoon
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -199,6 +201,7 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
                     state = c.state,
                     overridingProfile = c.overridingProfile,
                     onChangeCredential = { c.navController.navigate(Screen.ChangePassword.route) },
+                    onRecoveryCode = { c.navController.navigate(Screen.RecoveryCode.route) },
                     onUnlockDurationClick = c.onUnlockDurationClick
                 )
             }
@@ -487,6 +490,7 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
 @Composable
 private fun LockScreenSection(state: SettingsState, biometricAvailable: Boolean) {
     val isPin = state.lockType == PreferencesRepository.LOCK_TYPE_PIN
+    val isPattern = state.lockType == PreferencesRepository.LOCK_TYPE_PATTERN
     SettingsGroup(title = stringResource(R.string.settings_section_lock_screen)) {
         item { shapes ->
             SwitchSettingItem(
@@ -544,6 +548,20 @@ private fun LockScreenSection(state: SettingsState, biometricAvailable: Boolean)
         item { shapes ->
             SwitchSettingItem(
                 shapes = shapes,
+                icon = Icons.Rounded.VisibilityOff,
+                title = stringResource(R.string.settings_invisible_pattern_title),
+                summary = stringResource(
+                    if (isPattern) R.string.settings_invisible_pattern_desc
+                    else R.string.settings_invisible_pattern_desc_pattern_only
+                ),
+                checked = state.invisiblePattern && isPattern,
+                enabled = isPattern,
+                onCheckedChange = { state.invisiblePattern = it }
+            )
+        }
+        item { shapes ->
+            SwitchSettingItem(
+                shapes = shapes,
                 icon = Icons.Rounded.ShieldMoon,
                 title = stringResource(R.string.settings_screen_auto_unlock_title),
                 summary = stringResource(R.string.settings_auto_unlock_desc),
@@ -569,6 +587,7 @@ private fun SecuritySection(
     state: SettingsState,
     overridingProfile: LockProfile?,
     onChangeCredential: () -> Unit,
+    onRecoveryCode: () -> Unit,
     onUnlockDurationClick: () -> Unit
 ) {
     val attemptOptions = FAILED_ATTEMPT_OPTIONS.map {
@@ -612,6 +631,19 @@ private fun SecuritySection(
                 title = stringResource(title),
                 summary = stringResource(summary),
                 onClick = onChangeCredential
+            )
+        }
+        item { shapes ->
+            ActionSettingItem(
+                shapes = shapes,
+                icon = Icons.Rounded.Key,
+                title = stringResource(R.string.recovery_settings_title),
+                summary = stringResource(
+                    if (state.hasRecoveryCode) R.string.recovery_settings_desc_set
+                    else R.string.recovery_settings_desc_missing
+                ),
+                onClick = onRecoveryCode,
+                accent = if (state.hasRecoveryCode) SettingsAccent.Primary else SettingsAccent.Error
             )
         }
         item { shapes ->
