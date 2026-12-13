@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_cat_appearance_title">ظاهر</string>
+    <string name="settings_cat_appearance_summary">پوسته، رنگ‌ها و سبک آیکون‌ها</string>
+    <string name="settings_cat_lock_title">صفحهٔ قفل و امنیت</string>
+    <string name="settings_cat_lock_summary">اثر انگشت، صفحه‌کلید عددی، لرزش، مدت باز ماندن قفل و تلاش‌های ناموفق</string>
+    <string name="settings_cat_protection_title">حفاظت</string>
+    <string name="settings_cat_protection_summary">جلوگیری از حذف نصب، برنامه‌های جدید و بستن برنامه‌های قفل‌شده</string>
+    <string name="settings_cat_automation_title">خودکارسازی و شبکه‌های قابل‌اعتماد</string>
+    <string name="settings_cat_automation_summary">Wi-Fi قابل‌اعتماد و محرک‌های خودکارسازی</string>
+    <string name="settings_cat_privacy_title">حریم خصوصی و مزاحمان</string>
+    <string name="settings_cat_privacy_summary">سابقهٔ باز کردن قفل و عکس‌های مزاحمان</string>
+    <string name="settings_cat_backup_title">پشتیبان‌گیری و بازیابی</string>
+    <string name="settings_cat_backup_summary">خروجی گرفتن و وارد کردن برنامه‌های قفل‌شده و تنظیمات</string>
+    <string name="settings_cat_system_title">بک‌اند و پیشرفته</string>
+    <string name="settings_cat_system_summary">بک‌اند قفل، گزارش‌ها و عیب‌یابی</string>
+    <string name="settings_cat_about_title">به‌روزرسانی‌ها و درباره</string>
+    <string name="settings_cat_about_summary">بررسی به‌روزرسانی، نسخه و پیوندهای پروژه</string>
+</resources>
