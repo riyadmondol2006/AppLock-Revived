@@ -73,6 +73,11 @@ internal class LockConfig(
     var lockUninstall: Boolean = false
         private set
 
+    /** Cover the previews of locked apps on the Recents screen (needs the accessibility service). */
+    @Volatile
+    var hideInRecents: Boolean = true
+        private set
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pauseExpiry = Runnable { onPauseExpired() }
 
@@ -134,6 +139,7 @@ internal class LockConfig(
         lockSystemPickers = repository.isLockSystemPickersEnabled()
         lockQuickSettings = repository.isLockQuickSettingsEnabled()
         lockUninstall = repository.isLockUninstallEnabled()
+        hideInRecents = repository.isHideInRecentsEnabled()
         reloadPause()
     }
 

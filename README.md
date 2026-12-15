@@ -74,6 +74,7 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 - Offline recovery code if you forget your PIN, pattern or password
 - Protection watchdog: falls back to another detection method and warns you when protection stops
 - Screenshots and screen recording blocked on lock screens (`FLAG_SECURE`)
+- Previews of locked apps covered on the Recent apps screen
 - Credentials hashed with PBKDF2-HMAC-SHA256, with automatic upgrade of older formats and unit tests for every
   upgrade path
 - Unlock history (opt-in) with automatic cleanup after 1, 7 or 30 days
@@ -99,6 +100,14 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.2.1
+
+- **Locked apps are hidden in Recents:** their previews on the Recent apps screen are covered until you unlock them
+  (#9). On by default; needs the accessibility service. Android lets an app blank only its own preview, so a cover is
+  drawn over the cards, and a preview can still show for a moment while Recents opens.
+- **Crash fixed:** with Usage stats or Shizuku selected and the accessibility service on, the app could crash while
+  starting.
 
 ## What's new in 3.2
 

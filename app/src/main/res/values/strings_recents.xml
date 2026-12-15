@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Cover the previews of locked apps on the Recents screen -->
+    <string name="recents_section_title">Recent apps</string>
+    <string name="recents_hide_title">Hide locked apps in Recents</string>
+    <string name="recents_hide_desc">Cover the previews of locked apps on the Recent apps screen. Apps you have unlocked stay visible until they lock again</string>
+    <string name="recents_hide_desc_unavailable">Needs the accessibility service, the only part of App Lock Revived that can cover the previews</string>
+    <string name="recents_footer">Android lets an app blank only its own preview, so App Lock Revived draws a cover over the cards. A preview can show for a moment while Recents opens, and a launcher with its own Recents screen may not be recognised.</string>
+    <!-- Toast: the launcher's Screenshot / Select buttons under a covered card were tapped -->
+    <string name="recents_buttons_blocked">Not available while this app is locked</string>
+</resources>

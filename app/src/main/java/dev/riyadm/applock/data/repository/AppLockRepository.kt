@@ -190,6 +190,9 @@ class AppLockRepository(private val context: Context) {
     fun setAutoLockNewAppsEnabled(enabled: Boolean) =
         preferencesRepository.setAutoLockNewAppsEnabled(enabled)
 
+    fun isHideInRecentsEnabled(): Boolean = preferencesRepository.isHideInRecentsEnabled()
+    fun setHideInRecentsEnabled(enabled: Boolean) = preferencesRepository.setHideInRecentsEnabled(enabled)
+
     // System components (photo / file pickers, quick settings)
     fun isLockSystemPickersEnabled(): Boolean = preferencesRepository.isLockSystemPickersEnabled()
     fun setLockSystemPickersEnabled(enabled: Boolean) {

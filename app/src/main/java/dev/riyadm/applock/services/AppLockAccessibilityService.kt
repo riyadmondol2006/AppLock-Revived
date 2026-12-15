@@ -11,9 +11,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
@@ -40,6 +42,7 @@ import dev.riyadm.applock.features.admin.DeviceAdminController
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenOverlayManager
 import dev.riyadm.applock.services.AppLockConstants.ACCESSIBILITY_SETTINGS_CLASSES
 import dev.riyadm.applock.services.AppLockConstants.EXCLUDED_APPS
+import dev.riyadm.applock.services.recents.RecentsGuard
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import rikka.shizuku.Shizuku
 
@@ -103,7 +106,15 @@ class AppLockAccessibilityService : AccessibilityService() {
     private val configListener: () -> Unit = {
         quickSettingsProbe.invalidate()
         scheduleWindowScan()
+        updateRecentsGuard()
     }
+
+    /** Covers the previews of locked apps while the Recents screen is open. */
+    private val recentsGuard by lazy {
+        RecentsGuard(this, lockedPackages = { config.lockedApps() }, packagesToHide = ::packagesHiddenInRecents)
+    }
+    private var recentsLabelsFor: Set<String>? = null
+    private var recentsLocales: LocaleList? = null
 
     enum class BiometricState {
         IDLE, AUTH_STARTED
@@ -244,6 +255,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             NewAppAutoLocker.register(this, this)
             TrustedNetworkMonitor.register(this, this)
             config.addListener(configListener)
+            updateRecentsGuard()
 
             Log.d(TAG, "Accessibility service connected")
             appLockRepository.setActiveBackend(BackendImplementation.ACCESSIBILITY)
@@ -280,6 +292,8 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             trackInstallerFlow(event, packageName)
         }
+        // Not tied to the detection method: the previews can only be covered from here.
+        if (isRecentsGuardActive()) onRecentsCandidateEvent(event, packageName)
 
         // Guard the admin / uninstall screens only while anti-uninstall is on, and not during the
         // short grace period after the user authenticated to turn it off.
@@ -323,6 +337,60 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (!relevant || quickSettingsScanPending) return
         quickSettingsScanPending = true
         mainHandler.postDelayed(quickSettingsScanRunnable, QUICK_SETTINGS_SCAN_DELAY_MS)
+    }
+
+    // --- Recents previews ---------------------------------------------------------------------
+
+    private fun isRecentsGuardActive(): Boolean =
+        config.hideInRecents && config.protectEnabled && config.lockedApps().isNotEmpty()
+
+    private fun updateRecentsGuard() {
+        val active = isRecentsGuardActive() && instance === this
+        recentsGuard.setEnabled(active)
+        if (!active) return
+        // The set is replaced, never modified, on every edit (see LockConfig).
+        val locked = config.lockedApps()
+        if (locked != recentsLabelsFor) {
+            recentsLabelsFor = locked
+            recentsGuard.refreshLabels()
+        }
+    }
+
+    private fun onRecentsCandidateEvent(event: AccessibilityEvent, packageName: String) {
+        val launchers = launcherPackages()
+        // Phones whose launcher has no Recents of its own use an activity of SystemUI.
+        val isSystemRecents = packageName == SystemComponents.SYSTEMUI_PACKAGE &&
+                event.className in AppLockConstants.KNOWN_RECENTS_CLASSES
+        if (packageName !in launchers && !isSystemRecents) return
+        val newWindow = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        val isLeaving = event.contentChangeTypes and
+                AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0
+        val title = if (newWindow) event.text.firstOrNull()?.toString() else null
+        recentsGuard.onLauncherEvent(
+            newWindow = newWindow,
+            title = title.takeUnless { isLeaving },
+            closedTitle = title.takeIf { isLeaving },
+            recentsHosts = launchers + SystemComponents.SYSTEMUI_PACKAGE
+        )
+    }
+
+    /** Locked apps that would ask for authentication if they were opened right now. */
+    private fun packagesHiddenInRecents(): Set<String> {
+        val trusted = TrustedNetworkMonitor.isTrusted()
+        val now = System.currentTimeMillis()
+        return config.lockedApps().filterTo(HashSet()) { pkg ->
+            !AppLockManager.isWithinUnlockDuration(pkg, appLockRepository.getUnlockTimeDuration(pkg), now) &&
+                    (!trusted || appLockRepository.policyFor(pkg).requireBoth)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The names on the cards follow the language.
+        if (newConfig.locales != recentsLocales) {
+            recentsLocales = newConfig.locales
+            recentsGuard.refreshLabels()
+        }
     }
 
     private fun onWindowStateChanged(event: AccessibilityEvent, packageName: String) {
@@ -1091,13 +1159,14 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     private fun startPrimaryBackendService() {
         try {
-            AppLockManager.stopAllOtherServices(this, AppLockAccessibilityService::class.java)
-
             val serviceClass = when (appLockRepository.getBackendImplementation()) {
                 BackendImplementation.SHIZUKU -> ShizukuAppLockService::class.java
                 BackendImplementation.USAGE_STATS -> UsageLockService::class.java
                 else -> null
-            } ?: return
+            }
+            // The selected backend may already be starting: leave it alone.
+            AppLockManager.stopAllOtherServices(this, serviceClass ?: AppLockAccessibilityService::class.java)
+            if (serviceClass == null) return
 
             val intent = Intent(this, serviceClass)
             try {
@@ -1120,6 +1189,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             isServiceRunning = false
             if (instance === this) instance = null
             dismissOverlay()
+            recentsGuard.setEnabled(false)
             ProtectionWatchdog.requestCheck()
 
             if (Shizuku.pingBinder() && appLockRepository.isAntiUninstallEnabled()) {
@@ -1143,6 +1213,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             mainHandler.removeCallbacksAndMessages(null)
             overlayManager?.removeOverlay()
             overlayPackage = null
+            recentsGuard.setEnabled(false)
 
             if (receiversRegistered) {
                 try {

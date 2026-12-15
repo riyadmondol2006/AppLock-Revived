@@ -235,6 +235,7 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
                     onViewHistory = { c.navController.navigate(Screen.UnlockHistory.route) }
                 )
             }
+            item(key = "recents", contentType = "section") { RecentsSection(c.repository) }
             item(key = "hide_notifications", contentType = "section") {
                 HideNotificationsSection(
                     onOpenPerApp = { c.navController.navigate(Screen.HideNotificationsApps.route) }

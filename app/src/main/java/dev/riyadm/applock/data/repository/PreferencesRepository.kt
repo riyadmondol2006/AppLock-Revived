@@ -272,6 +272,11 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    /** On by default: cover the previews of locked apps on the Recents screen. */
+    fun isHideInRecentsEnabled(): Boolean = settingsPrefs.getBoolean(KEY_HIDE_IN_RECENTS, true)
+    fun setHideInRecentsEnabled(enabled: Boolean) =
+        settingsPrefs.edit { putBoolean(KEY_HIDE_IN_RECENTS, enabled) }
+
     // System components: locked on their own, without being picked in the app list
     fun isLockSystemPickersEnabled(): Boolean = settingsPrefs.getBoolean(KEY_LOCK_SYSTEM_PICKERS, false)
     fun setLockSystemPickersEnabled(enabled: Boolean) =
@@ -468,6 +473,7 @@ class PreferencesRepository(context: Context) {
         private const val KEY_HIDE_LOCKED_NOTIFICATIONS = "hide_locked_notifications"
         private const val KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE = "hide_locked_notifications_mute"
         private const val KEY_HIDE_NOTIFICATIONS_APP_MODES = "hide_notifications_app_modes"
+        private const val KEY_HIDE_IN_RECENTS = "hide_locked_in_recents"
 
         /** Keys also read directly by [dev.riyadm.applock.services.LockConfig]. */
         internal const val KEY_LOCK_SYSTEM_PICKERS = "lock_system_pickers"
@@ -494,7 +500,7 @@ class PreferencesRepository(context: Context) {
             KEY_AMOLED_BLACK, KEY_SCRAMBLE_KEYPAD, KEY_INVISIBLE_PATTERN, KEY_BIOMETRIC_AUTO_PROMPT,
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE,
-            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL
+            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL, KEY_HIDE_IN_RECENTS
         )
 
         // Settings that are safe to export. Lock type is excluded because the
@@ -507,7 +513,7 @@ class PreferencesRepository(context: Context) {
             KEY_AUTO_LOCK_NEW_APPS, KEY_UNLOCK_LOG, KEY_MAX_FAILED_ATTEMPTS,
             KEY_LOCKOUT_DURATION, KEY_UPDATE_CHECK,
             KEY_HIDE_LOCKED_NOTIFICATIONS, KEY_HIDE_LOCKED_NOTIFICATIONS_MUTE, KEY_HIDE_NOTIFICATIONS_APP_MODES,
-            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL
+            KEY_LOCK_SYSTEM_PICKERS, KEY_LOCK_QUICK_SETTINGS, KEY_LOCK_UNINSTALL, KEY_HIDE_IN_RECENTS
         )
 
         private const val DEFAULT_PROTECT_ENABLED = true
