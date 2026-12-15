@@ -288,14 +288,24 @@ object AppLockManager {
     /**
      * Stops every polling lock service except [excludeService]. A service standing in for a
      * backend that can't lock is left to the [ProtectionWatchdog], which stops it on hand-back.
+     *
+     * One that was only just started isn't touched: Android kills the app when a service is
+     * stopped between startForegroundService() and startForeground(). It checks whether it is
+     * needed as soon as it is up, and stops itself if not.
      */
     fun stopAllOtherServices(context: Context, excludeService: Class<*>) {
         val fallbackService = ProtectionWatchdog.fallbackServiceClass()
         ALL_APP_LOCK_SERVICES
-            .filter { it != excludeService && it != fallbackService }
+            .filter { it != excludeService && it != fallbackService && isUp(it) }
             .forEach {
                 context.stopService(Intent(context, it))
             }
         LogUtils.d(TAG, "Stopped all main app lock services except ${excludeService.simpleName}.")
+    }
+
+    private fun isUp(service: Class<*>): Boolean = when (service) {
+        UsageLockService::class.java -> UsageLockService.isServiceRunning
+        ShizukuAppLockService::class.java -> ShizukuAppLockService.isServiceRunning
+        else -> true
     }
 }

@@ -203,7 +203,11 @@ internal object ProtectionWatchdog {
         fallbackBackend = target
         LogUtils.d(TAG, "Fallback ${previous ?: "none"} -> ${target ?: "none"} (selected $selected)")
 
-        if (previous == BackendImplementation.USAGE_STATS && selected != BackendImplementation.USAGE_STATS) {
+        // One that is still starting sees that it isn't needed and stops itself; stopping it from
+        // here before it called startForeground() would crash the app.
+        if (previous == BackendImplementation.USAGE_STATS && selected != BackendImplementation.USAGE_STATS &&
+            UsageLockService.isServiceRunning
+        ) {
             try {
                 context.stopService(Intent(context, UsageLockService::class.java))
             } catch (e: Exception) {
