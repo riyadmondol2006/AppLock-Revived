@@ -158,6 +158,9 @@ public interface IActivityManager {
 
     List<ActivityManager.RunningTaskInfo> getTasks(int maxNum);
 
+    // Android 8.0 and 8.1 only.
+    List<ActivityManager.RunningTaskInfo> getTasks(int maxNum, int flags);
+
     void moveTaskToFront(IApplicationThread caller, String callingPackage, int task,
                          int flags, Bundle options);
 

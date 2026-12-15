@@ -3,7 +3,6 @@ package dev.riyadm.applock.services
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -13,18 +12,19 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
-import dev.riyadm.applock.core.systemlock.HostedApps
-import dev.riyadm.applock.core.systemlock.SelfUpdateGrace
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository.Companion.shouldStartService
 import dev.riyadm.applock.data.repository.BackendImplementation
-import dev.riyadm.applock.features.lockscreen.ui.PasswordOverlayActivity
+import dev.riyadm.applock.services.tasks.TaskLocker
+import dev.riyadm.applock.services.tasks.TaskMonitor
+import dev.riyadm.applock.services.tasks.VisibleTaskReader
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
-import dev.riyadm.applock.shizuku.ShizukuActivityManager
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 
 /**
  * Shizuku backend. Shizuku (non-root) has to be restarted by the user after every reboot and can
@@ -34,10 +34,12 @@ import rikka.shizuku.Shizuku
 class ShizukuAppLockService : Service() {
     private val appLockRepository: AppLockRepository by lazy { applicationContext.appLockRepository() }
     private val config: LockConfig by lazy { LockConfig.get(this) }
-    private var shizukuActivityManager: ShizukuActivityManager? = null
+    private val taskLocker: TaskLocker by lazy {
+        TaskLocker(this, appLockRepository, config) { taskMonitor?.checkIn(it) }
+    }
+    private var taskMonitor: TaskMonitor? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var previousForegroundPackage = ""
     private var listenersRegistered = false
     private var waitingForShizuku = false
 
@@ -45,6 +47,7 @@ class ShizukuAppLockService : Service() {
         private const val TAG = "ShizukuAppLockService"
         private const val NOTIFICATION_ID = 112
         private const val CHANNEL_ID = "ShizukuAppLockServiceChannel"
+        private const val POLL_INTERVAL_MS = 500L
 
         @Volatile
         var isServiceRunning = false
@@ -107,7 +110,7 @@ class ShizukuAppLockService : Service() {
     }
 
     private fun tryStartMonitoring() {
-        if (shizukuActivityManager != null) return
+        if (taskMonitor != null) return
         if (!shouldStartService(appLockRepository, this::class.java)) {
             stopSelfCompletely()
             return
@@ -122,9 +125,9 @@ class ShizukuAppLockService : Service() {
             return
         }
 
-        val manager = createShizukuActivityManager()
-        if (manager.start()) {
-            shizukuActivityManager = manager
+        val monitor = createTaskMonitor()
+        if (monitor.start()) {
+            taskMonitor = monitor
             isMonitoring = true
             setWaiting(false)
             ProtectionWatchdog.requestCheck()
@@ -135,8 +138,8 @@ class ShizukuAppLockService : Service() {
     }
 
     private fun stopMonitoring() {
-        shizukuActivityManager?.stop()
-        shizukuActivityManager = null
+        taskMonitor?.stop()
+        taskMonitor = null
         if (isMonitoring) {
             isMonitoring = false
             // Lets another backend stand in while Shizuku is gone (see ProtectionWatchdog).
@@ -205,89 +208,17 @@ class ShizukuAppLockService : Service() {
             .build()
     }
 
-    private fun createShizukuActivityManager(): ShizukuActivityManager {
-        return ShizukuActivityManager(
+    private fun createTaskMonitor(): TaskMonitor {
+        val tasks = VisibleTaskReader { name -> ShizukuBinderWrapper(SystemServiceHelper.getSystemService(name)) }
+        return TaskMonitor(
             context = this,
-            onScreenOff = { previousForegroundPackage = "" },
-            onPaused = { previousForegroundPackage = "" },
-            onVisibleTasks = ::onVisibleTasks
+            backend = BackendImplementation.SHIZUKU,
+            pollIntervalMs = POLL_INTERVAL_MS,
+            // No Shizuku.pingBinder() per tick: with a dead binder this fails and returns nothing,
+            // and the binder-dead listener stops monitoring.
+            readTasks = { runCatching(tasks::read).getOrNull() },
+            onPaused = taskLocker::reset,
+            onVisibleTasks = taskLocker::onVisibleTasks
         )
-    }
-
-    private fun onVisibleTasks(top: ComponentName, visiblePackages: List<String>, timeMillis: Long) {
-        // A Google app task showing Gemini stands for the locked Gemini entry.
-        val packageName = HostedApps.lockTargetFor(top.packageName, top.className, config::isLocked)
-            ?: top.packageName
-        val previous = previousForegroundPackage
-        previousForegroundPackage = packageName
-
-        if (packageName != previous) {
-            val triggerExclusions = appLockRepository.getTriggerExcludedApps()
-            if (previous in triggerExclusions) {
-                LogUtils.d(TAG, "Trigger app $previous is excluded, not locking $packageName")
-                if (config.isLocked(packageName)) {
-                    AppLockManager.markUnlocked(packageName)
-                }
-            } else if (packageName !in triggerExclusions &&
-                !RelockRules.isTransientSystemPackage(packageName)
-            ) {
-                // Apps that are no longer on screen end their unlocked session and start their
-                // relock countdown. A permission dialog or the chooser on top doesn't count.
-                RelockRules.sessionsToEnd(
-                    AppLockManager.unlockedAppsSnapshot(),
-                    visiblePackages,
-                    RelockRules::isTransientSystemPackage
-                ).forEach(AppLockManager::revokeTemporaryUnlock)
-            }
-        }
-
-        // We only get here when our own lock screen is not on top.
-        AppLockManager.resetLockScreenFlagIfStuck()
-
-        for (candidate in visiblePackages) {
-            if (candidate == this.packageName || candidate in AppLockConstants.EXCLUDED_APPS) continue
-            if (checkAndLockApp(candidate, previous, timeMillis)) break
-        }
-    }
-
-    private fun checkAndLockApp(packageName: String, triggeringPackage: String, currentTime: Long): Boolean {
-        if (!config.isLocked(packageName)) return false
-        if (AppLockManager.allowHostedPicker(packageName)) return false
-        if (SelfUpdateGrace.allowInstaller(this, packageName)) return false
-        if (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth) return false
-        if (AppLockManager.isAppTemporarilyUnlocked(packageName)) return false
-        // Back within its relock window (or the post-unlock grace): resume the session.
-        if (AppLockManager.resumeIfWithinUnlockDuration(
-                packageName,
-                appLockRepository.getUnlockTimeDuration(packageName),
-                currentTime
-            )
-        ) {
-            return false
-        }
-        if (AppLockManager.isBiometricAuthInProgress()) return false
-        if (AppLockManager.isLockScreenShown.get()) return false
-
-        LogUtils.d(TAG, "Locked app detected: $packageName. Showing overlay.")
-        AppLockManager.markLockScreenRequested()
-
-        val intent = Intent(this, PasswordOverlayActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                    Intent.FLAG_FROM_BACKGROUND or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            putExtra("locked_package", packageName)
-            putExtra("triggering_package", triggeringPackage)
-        }
-
-        return try {
-            startActivity(intent)
-            true
-        } catch (e: Exception) {
-            AppLockManager.isLockScreenShown.set(false)
-            Log.e(TAG, "Failed to start password overlay: ${e.message}", e)
-            false
-        }
     }
 }

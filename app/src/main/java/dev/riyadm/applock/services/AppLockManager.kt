@@ -261,8 +261,8 @@ object AppLockManager {
     }
 
     /** Called by polling backends right before launching the lock screen activity. */
-    fun markLockScreenRequested() {
-        lockScreenRequestedAt.set(System.currentTimeMillis())
+    fun markLockScreenRequested(now: Long = System.currentTimeMillis()) {
+        lockScreenRequestedAt.set(now)
         isLockScreenShown.set(true)
     }
 
@@ -270,11 +270,17 @@ object AppLockManager {
      * A polling backend sees a foreign app in the foreground while [isLockScreenShown] is set.
      * If the lock screen was requested long enough ago it never appeared (e.g. the background
      * activity start was blocked) or it died without resetting the flag, so reset it.
+     *
+     * [afterMs] is how long after the request the backend can still be behind: usage events lag,
+     * while a backend that reads the tasks knows almost at once that the lock screen isn't there.
      */
-    fun resetLockScreenFlagIfStuck(): Boolean {
+    fun resetLockScreenFlagIfStuck(
+        afterMs: Long = STUCK_LOCK_SCREEN_MS,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
         if (!isLockScreenShown.get() || isBiometricAuthInProgress()) return false
         val requestedAt = lockScreenRequestedAt.get()
-        if (System.currentTimeMillis() - requestedAt < STUCK_LOCK_SCREEN_MS) return false
+        if (now - requestedAt < afterMs) return false
         LogUtils.d(TAG, "Lock screen flag was stuck, resetting")
         isLockScreenShown.set(false)
         return true
