@@ -35,7 +35,7 @@ internal class LockConfig(
     context: Context,
     private val repository: AppLockRepository,
     private val onPauseExpired: () -> Unit = { ProtectionPause.onExpired(context.applicationContext) },
-) {
+) : SharedPreferences.OnSharedPreferenceChangeListener {
 
     private val lockedAppsPrefs: SharedPreferences =
         context.getSharedPreferences(LockedAppsRepository.PREFS_NAME, Context.MODE_PRIVATE)
@@ -83,16 +83,18 @@ internal class LockConfig(
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
-    // Held as a field: SharedPreferences only keeps weak references to its listeners.
-    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        reload()
-        listeners.forEach { it() }
-    }
-
+    // This object is the listener itself. SharedPreferences only keeps weak references, and a
+    // separate listener in a field that is never read is removed by R8 in release builds: the
+    // next garbage collection then ended all updates.
     init {
         reload()
-        lockedAppsPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
-        settingsPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        lockedAppsPrefs.registerOnSharedPreferenceChangeListener(this)
+        settingsPrefs.registerOnSharedPreferenceChangeListener(this)
+    }
+
+    override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
+        reload()
+        listeners.forEach { it() }
     }
 
     /** The active profile's locked apps. Read-only; never modify the returned set. */

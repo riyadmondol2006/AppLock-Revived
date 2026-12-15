@@ -38,7 +38,7 @@ data class LockProfilesState(val profiles: List<LockProfile>, val activeId: Stri
  * about profiles. Inactive profiles are stored as JSON in the same preferences file, which lets a
  * switch (save the old set, load the new one, change the active id) happen in a single commit.
  */
-class LockProfilesRepository(context: Context) {
+class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPreferenceChangeListener {
 
     private val preferences: SharedPreferences =
         context.getSharedPreferences(LockedAppsRepository.PREFS_NAME, Context.MODE_PRIVATE)
@@ -47,16 +47,17 @@ class LockProfilesRepository(context: Context) {
     private val _state: MutableStateFlow<LockProfilesState>
     val state: StateFlow<LockProfilesState>
 
-    // Held as a field: SharedPreferences only keeps a weak reference to listeners.
-    private val changeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key in WATCHED_KEYS) reload()
-    }
-
     init {
         migrateIfNeeded()
         _state = MutableStateFlow(read())
         state = _state.asStateFlow()
-        preferences.registerOnSharedPreferenceChangeListener(changeListener)
+        // This object is the listener itself: SharedPreferences only keeps a weak reference, and R8
+        // removes a field that only holds a listener.
+        preferences.registerOnSharedPreferenceChangeListener(this)
+    }
+
+    override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
+        if (key == null || key in WATCHED_KEYS) reload()
     }
 
     fun active(): LockProfile = _state.value.active
