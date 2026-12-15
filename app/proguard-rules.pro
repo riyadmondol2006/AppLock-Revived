@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Started by name in its own root process (see RootConnection.suCommand), and called by the
+# system through framework classes R8 can't see.
+-keep class dev.riyadm.applock.root.RootHelperMain {
+    public static void main(java.lang.String[]);
+}
+-keepclassmembers class dev.riyadm.applock.root.** extends android.app.TaskStackListener {
+    public void on*(...);
+}

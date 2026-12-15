@@ -5,17 +5,25 @@ import android.content.pm.IPackageManager
 import android.content.pm.PackageManager
 import android.os.Process
 import android.util.Log
+import dev.riyadm.applock.root.RootConnection
+import dev.riyadm.applock.root.RootProtocol
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.ShizukuProvider
 import rikka.shizuku.SystemServiceHelper
 
+/** What can change uninstall protection: Shizuku, or the root helper while the Root method is on. */
 enum class ShizukuState {
     NOT_INSTALLED,
     NOT_RUNNING, // Binder hasn't been received
     OUTDATED,
     PERMISSION_DENIED,
-    READY
+    READY,
+
+    /** Shizuku isn't needed: the root helper does it. */
+    ROOT;
+
+    val canChange: Boolean get() = this == READY || this == ROOT
 }
 
 fun isShizukuInstalled(context: Context): Boolean = try {
@@ -29,6 +37,7 @@ fun isShizukuInstalled(context: Context): Boolean = try {
  * Never throws. A live binder counts even without the manager app (Sui on rooted devices).
  */
 fun checkShizukuState(context: Context): ShizukuState {
+    if (RootConnection.isConnected) return ShizukuState.ROOT
     val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
     if (!alive) {
         return if (isShizukuInstalled(context)) ShizukuState.NOT_RUNNING else ShizukuState.NOT_INSTALLED
@@ -43,7 +52,7 @@ fun checkShizukuState(context: Context): ShizukuState {
 }
 
 /**
- * Blocks / unblocks uninstalling packages through Shizuku. All calls are binder IPC and must
+ * Blocks / unblocks uninstalling packages through the root helper or Shizuku. All calls are IPC and must
  * run off the main thread; they return null / false instead of throwing.
  */
 object UninstallBlocker {
@@ -64,16 +73,31 @@ object UninstallBlocker {
         }
     }
 
-    fun setBlocked(packageName: String, blocked: Boolean): Boolean = try {
+    fun setBlocked(packageName: String, blocked: Boolean): Boolean =
+        if (RootConnection.isConnected) {
+            val action = if (blocked) RootProtocol.Action.BLOCK_UNINSTALL else RootProtocol.Action.ALLOW_UNINSTALL
+            RootConnection.act(action, packageName) == true
+        } else {
+            setBlockedWithShizuku(packageName, blocked)
+        }
+
+    fun isBlocked(packageName: String): Boolean? =
+        if (RootConnection.isConnected) {
+            RootConnection.act(RootProtocol.Action.IS_UNINSTALL_BLOCKED, packageName)
+        } else {
+            isBlockedWithShizuku(packageName)
+        }
+
+    private fun setBlockedWithShizuku(packageName: String, blocked: Boolean): Boolean = try {
         pm().setBlockUninstallForUser(packageName, blocked, userId)
-        isBlocked(packageName) == blocked
+        isBlockedWithShizuku(packageName) == blocked
     } catch (e: Exception) {
         Log.e(TAG, "setBlockUninstallForUser($packageName, $blocked) failed", e)
         packageManager = null
         false
     }
 
-    fun isBlocked(packageName: String): Boolean? = try {
+    private fun isBlockedWithShizuku(packageName: String): Boolean? = try {
         pm().getBlockUninstallForUser(packageName, userId)
     } catch (e: Exception) {
         Log.w(TAG, "getBlockUninstallForUser($packageName) failed", e)

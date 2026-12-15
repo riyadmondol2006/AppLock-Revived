@@ -114,6 +114,7 @@ object AppLockManager {
 
     private val ALL_APP_LOCK_SERVICES = setOf(
         ShizukuAppLockService::class.java,
+        RootAppLockService::class.java,
         UsageLockService::class.java
     )
 
@@ -312,6 +313,7 @@ object AppLockManager {
     private fun isUp(service: Class<*>): Boolean = when (service) {
         UsageLockService::class.java -> UsageLockService.isServiceRunning
         ShizukuAppLockService::class.java -> ShizukuAppLockService.isServiceRunning
+        RootAppLockService::class.java -> RootAppLockService.isServiceRunning
         else -> true
     }
 }

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.BackendImplementation
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 import dev.riyadm.applock.services.isServiceRunning
@@ -23,6 +24,7 @@ object AppLockServiceStarter {
     fun startAppropriateServices(context: Context, repository: AppLockRepository) {
         when (repository.getBackendImplementation()) {
             BackendImplementation.SHIZUKU -> startForegroundService(context, ShizukuAppLockService::class.java)
+            BackendImplementation.ROOT -> startForegroundService(context, RootAppLockService::class.java)
             BackendImplementation.USAGE_STATS -> startForegroundService(context, UsageLockService::class.java)
             BackendImplementation.ACCESSIBILITY -> Unit
         }

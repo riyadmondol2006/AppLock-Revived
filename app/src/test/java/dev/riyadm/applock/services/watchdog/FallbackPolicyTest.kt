@@ -3,6 +3,7 @@ package dev.riyadm.applock.services.watchdog
 import com.google.common.truth.Truth.assertThat
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.data.repository.BackendImplementation.ACCESSIBILITY
+import dev.riyadm.applock.data.repository.BackendImplementation.ROOT
 import dev.riyadm.applock.data.repository.BackendImplementation.SHIZUKU
 import dev.riyadm.applock.data.repository.BackendImplementation.USAGE_STATS
 import dev.riyadm.applock.services.watchdog.FallbackPolicy.ALERT_DELAY_MS
@@ -20,11 +21,13 @@ class FallbackPolicyTest {
         usageGranted: Boolean = false,
         usageRunning: Boolean = false,
         shizuku: Boolean = false,
+        root: Boolean = false,
     ) = BackendHealth(
         accessibilityConnected = accessibility,
         usageAccessGranted = usageGranted,
         usageServiceRunning = usageRunning,
         shizukuMonitoring = shizuku,
+        rootMonitoring = root,
     )
 
     /** Long past the startup grace and every delay unless stated otherwise. */
@@ -50,7 +53,7 @@ class FallbackPolicyTest {
 
     @Test
     fun healthySelectedBackendLocksAloneWithoutAlert() {
-        val all = health(accessibility = true, usageGranted = true, usageRunning = true, shizuku = true)
+        val all = health(accessibility = true, usageGranted = true, usageRunning = true, shizuku = true, root = true)
         for (selected in BackendImplementation.entries) {
             val decision = decide(selected, all, degradedForMs = 0L)
             assertThat(decision.status).isEqualTo(Status.HEALTHY)
@@ -74,6 +77,26 @@ class FallbackPolicyTest {
         assertThat(decision.status).isEqualTo(Status.FALLBACK)
         assertThat(decision.fallback).isEqualTo(ACCESSIBILITY)
         assertThat(decision.alert).isEqualTo(Alert.FALLBACK)
+    }
+
+    @Test
+    fun lostRootFallsBackAndComesBackWithoutAlert() {
+        val lost = decide(ROOT, health(usageGranted = true))
+        assertThat(lost.status).isEqualTo(Status.FALLBACK)
+        assertThat(lost.fallback).isEqualTo(USAGE_STATS)
+        assertThat(lost.alert).isEqualTo(Alert.FALLBACK)
+
+        val back = decide(ROOT, health(usageGranted = true, usageRunning = true, root = true), degradedForMs = 0L)
+        assertThat(back.status).isEqualTo(Status.HEALTHY)
+        assertThat(back.fallback).isNull()
+    }
+
+    @Test
+    fun rootNeverStandsInForAnotherBackend() {
+        val decision = decide(SHIZUKU, health(root = true))
+        assertThat(decision.status).isEqualTo(Status.UNPROTECTED)
+        assertThat(decision.fallback).isNull()
+        assertThat(decision.alert).isEqualTo(Alert.OFF)
     }
 
     @Test

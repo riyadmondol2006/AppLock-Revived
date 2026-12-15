@@ -3,7 +3,7 @@ package dev.riyadm.applock.services
 import android.os.Handler
 
 /**
- * Decides when a polling lock backend (Usage Stats, Shizuku) checks the foreground app.
+ * Decides when a polling lock backend (Usage Stats, Shizuku, root) checks the foreground app.
  *
  * Ticks only run while they can matter: the screen is interactive, protection is on and at
  * least one app is locked. While any of these is false nothing is scheduled at all, so the

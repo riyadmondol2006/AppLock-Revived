@@ -123,6 +123,16 @@
         </service>
 
         <service
+            android:name=".services.RootAppLockService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|systemExempted">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="app_lock" />
+        </service>
+
+        <service
             android:name=".services.UsageLockService"
             android:enabled="true"
             android:exported="false"

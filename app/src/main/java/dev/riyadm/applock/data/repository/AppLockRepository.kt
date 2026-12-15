@@ -345,5 +345,6 @@ class AppLockRepository(private val context: Context) {
 enum class BackendImplementation {
     ACCESSIBILITY,
     USAGE_STATS,
-    SHIZUKU
+    SHIZUKU,
+    ROOT
 }

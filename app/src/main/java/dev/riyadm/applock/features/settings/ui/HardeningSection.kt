@@ -59,7 +59,8 @@ fun HardeningSection(unlockHistoryEnabled: Boolean) {
                 title = stringResource(R.string.hardening_close_apps_title),
                 summary = stringResource(
                     when (closeMethod) {
-                        LockedAppCloser.Method.FORCE_STOP -> R.string.hardening_close_apps_desc_shizuku
+                        LockedAppCloser.Method.FORCE_STOP_ROOT -> R.string.hardening_close_apps_desc_root
+                        LockedAppCloser.Method.FORCE_STOP_SHIZUKU -> R.string.hardening_close_apps_desc_shizuku
                         LockedAppCloser.Method.UNAVAILABLE -> R.string.hardening_close_apps_desc_unavailable
                         else -> R.string.hardening_close_apps_desc_background
                     }

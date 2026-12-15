@@ -144,7 +144,7 @@ fun AntiUninstallScreen(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.anti_uninstall_remove_all)) },
                         leadingIcon = { Icon(Icons.Rounded.DeleteForever, contentDescription = null) },
-                        enabled = shizukuState == ShizukuState.READY && !isWorking,
+                        enabled = shizukuState.canChange && !isWorking,
                         onClick = {
                             menuExpanded = false
                             confirmRemoveAll = true
@@ -207,6 +207,11 @@ private class ShizukuStyle(
 private fun shizukuStyle(state: ShizukuState): ShizukuStyle = when (state) {
     ShizukuState.READY -> ShizukuStyle(
         R.string.anti_uninstall_ready_title, R.string.anti_uninstall_ready_desc,
+        null, null, MaterialShapes.Cookie9Sided, Icons.Rounded.VerifiedUser, true
+    )
+
+    ShizukuState.ROOT -> ShizukuStyle(
+        R.string.anti_uninstall_root_title, R.string.anti_uninstall_root_desc,
         null, null, MaterialShapes.Cookie9Sided, Icons.Rounded.VerifiedUser, true
     )
 
@@ -328,7 +333,7 @@ private fun handleShizukuAction(context: Context, state: ShizukuState) {
 
             ShizukuState.PERMISSION_DENIED -> Shizuku.requestPermission(SHIZUKU_REQUEST_CODE)
 
-            ShizukuState.READY -> Unit
+            ShizukuState.READY, ShizukuState.ROOT -> Unit
         }
     } catch (e: Exception) {
         Log.w("AntiUninstallScreen", "Shizuku action failed for $state", e)

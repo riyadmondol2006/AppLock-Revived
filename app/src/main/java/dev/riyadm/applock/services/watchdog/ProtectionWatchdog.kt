@@ -19,6 +19,7 @@ import dev.riyadm.applock.core.utils.hasUsagePermission
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.LockConfig
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 import dev.riyadm.applock.services.watchdog.FallbackPolicy.Alert
@@ -29,7 +30,7 @@ import rikka.shizuku.Shizuku
 
 /**
  * Notices when the selected lock backend stops being able to lock apps (Shizuku died or lost its
- * permission, the accessibility service was unbound, usage access was revoked), lets another
+ * permission, root was taken away, the accessibility service was unbound, usage access was revoked), lets another
  * backend the user already allowed stand in, hands back once the selected one recovers, and
  * tells the user when protection is degraded. Decisions are made by [FallbackPolicy].
  *
@@ -180,6 +181,7 @@ internal object ProtectionWatchdog {
         usageAccessGranted = context.hasUsagePermission(),
         usageServiceRunning = UsageLockService.isServiceRunning,
         shizukuMonitoring = ShizukuAppLockService.isMonitoring,
+        rootMonitoring = RootAppLockService.isMonitoring,
     )
 
     private fun applyFallback(
@@ -247,6 +249,8 @@ internal object ProtectionWatchdog {
         val startable = when (selected) {
             BackendImplementation.SHIZUKU -> !ShizukuAppLockService.isServiceRunning && isShizukuReady()
             BackendImplementation.USAGE_STATS -> !UsageLockService.isServiceRunning && health.usageAccessGranted
+            // While it runs it gets root back by itself.
+            BackendImplementation.ROOT -> !RootAppLockService.isServiceRunning
             // The system binds it whenever it is enabled; it can't be started from here.
             BackendImplementation.ACCESSIBILITY -> false
         }

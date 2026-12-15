@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.SyncLock
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +44,11 @@ import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.AppLockManager
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 import dev.riyadm.applock.services.watchdog.WatchdogSettings
+import dev.riyadm.applock.ui.components.rememberRootRequester
 import dev.riyadm.applock.ui.icons.Accessibility
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
@@ -100,6 +103,8 @@ fun BackendSection(
         onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
     }
 
+    val rootRequester = rememberRootRequester { apply(BackendImplementation.ROOT) }
+
     fun onSelect(backend: BackendImplementation) {
         if (backend == selected) return
         when (backend) {
@@ -120,6 +125,8 @@ fun BackendSection(
                     ).show()
                 }
             }
+
+            BackendImplementation.ROOT -> rootRequester.request()
 
             BackendImplementation.USAGE_STATS -> {
                 if (context.hasUsagePermission()) {
@@ -155,6 +162,7 @@ fun BackendSection(
                         shapes = shapes,
                         backend = backend,
                         isSelected = selected == backend,
+                        isWaiting = backend == BackendImplementation.ROOT && rootRequester.isWaiting,
                         onClick = { onSelect(backend) }
                     )
                 }
@@ -200,6 +208,11 @@ internal fun applyBackend(context: Context, repository: AppLockRepository, backe
                 context.startService(Intent(context, ShizukuAppLockService::class.java))
             }
 
+            BackendImplementation.ROOT -> {
+                AppLockManager.stopAllOtherServices(context, RootAppLockService::class.java)
+                context.startService(Intent(context, RootAppLockService::class.java))
+            }
+
             BackendImplementation.USAGE_STATS -> {
                 AppLockManager.stopAllOtherServices(context, UsageLockService::class.java)
                 context.startService(Intent(context, UsageLockService::class.java))
@@ -220,6 +233,7 @@ private fun BackendItem(
     shapes: androidx.compose.material3.ListItemShapes,
     backend: BackendImplementation,
     isSelected: Boolean,
+    isWaiting: Boolean,
     onClick: () -> Unit
 ) {
     SegmentedListItem(
@@ -233,12 +247,14 @@ private fun BackendItem(
             )
         },
         trailingContent = { RadioButton(selected = isSelected, onClick = null) },
-        supportingContent = { Text(backendDescription(backend)) },
+        supportingContent = {
+            Text(if (isWaiting) stringResource(R.string.root_waiting) else backendDescription(backend))
+        },
         colors = settingsItemColors(highlightSelected = true),
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(backendTitle(backend))
-                if (backend == BackendImplementation.SHIZUKU) {
+                if (backend == BackendImplementation.SHIZUKU || backend == BackendImplementation.ROOT) {
                     Spacer(Modifier.width(8.dp))
                     Badge(
                         containerColor = MaterialTheme.colorScheme.tertiary,
@@ -258,6 +274,7 @@ private fun backendTitle(backend: BackendImplementation): String = stringResourc
         BackendImplementation.ACCESSIBILITY -> R.string.settings_backend_accessibility_title
         BackendImplementation.USAGE_STATS -> R.string.settings_backend_usage_stats_title
         BackendImplementation.SHIZUKU -> R.string.settings_backend_shizuku_title
+        BackendImplementation.ROOT -> R.string.settings_backend_root_title
     }
 )
 
@@ -267,6 +284,7 @@ private fun backendDescription(backend: BackendImplementation): String = stringR
         BackendImplementation.ACCESSIBILITY -> R.string.settings_backend_accessibility_desc
         BackendImplementation.USAGE_STATS -> R.string.settings_backend_usage_stats_desc
         BackendImplementation.SHIZUKU -> R.string.settings_backend_shizuku_desc
+        BackendImplementation.ROOT -> R.string.settings_backend_root_desc
     }
 )
 
@@ -274,4 +292,5 @@ private fun backendIcon(backend: BackendImplementation): ImageVector = when (bac
     BackendImplementation.ACCESSIBILITY -> Accessibility
     BackendImplementation.USAGE_STATS -> Icons.Rounded.QueryStats
     BackendImplementation.SHIZUKU -> Icons.Rounded.AutoAwesome
+    BackendImplementation.ROOT -> Icons.Rounded.Tag
 }

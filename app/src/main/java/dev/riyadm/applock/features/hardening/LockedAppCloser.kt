@@ -16,6 +16,8 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.HardeningPreferences
+import dev.riyadm.applock.root.RootConnection
+import dev.riyadm.applock.root.RootProtocol
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
@@ -24,7 +26,7 @@ import java.util.concurrent.Executors
 /**
  * Closes locked apps when the screen turns off or "Lock all now" is used (opt-in).
  *
- * With Shizuku the apps are force-stopped. Without it only
+ * With the Root method or Shizuku the apps are force-stopped. Without them only
  * [ActivityManager.killBackgroundProcesses] is available, which only ends processes that are
  * already in the background and, from Android 14, only works on our own processes.
  * System apps, the default launcher, the current keyboard and this app are never touched.
@@ -36,7 +38,7 @@ object LockedAppCloser {
     private var appContext: Context? = null
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "locked-app-closer") }
 
-    enum class Method { FORCE_STOP, BACKGROUND_ONLY, UNAVAILABLE }
+    enum class Method { FORCE_STOP_ROOT, FORCE_STOP_SHIZUKU, BACKGROUND_ONLY, UNAVAILABLE }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -67,7 +69,8 @@ object LockedAppCloser {
 
     /** How locked apps would be closed right now. Does binder calls; don't call on the main thread. */
     fun currentMethod(): Method = when {
-        isShizukuReady() -> Method.FORCE_STOP
+        RootConnection.isConnected -> Method.FORCE_STOP_ROOT
+        isShizukuReady() -> Method.FORCE_STOP_SHIZUKU
         Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> Method.BACKGROUND_ONLY
         else -> Method.UNAVAILABLE
     }
@@ -82,9 +85,10 @@ object LockedAppCloser {
                 val targets = repository.getLockedApps() - protectedPackages(app)
                 if (targets.isEmpty()) return@execute
                 when (currentMethod()) {
-                    Method.FORCE_STOP -> targets.forEach { forceStop(app, it) }
+                    Method.FORCE_STOP_ROOT -> targets.forEach { forceStopWithRoot(app, it) }
+                    Method.FORCE_STOP_SHIZUKU -> targets.forEach { forceStopWithShizuku(app, it) }
                     Method.BACKGROUND_ONLY -> targets.forEach { killBackground(app, it) }
-                    Method.UNAVAILABLE -> Log.d(TAG, "Closing apps needs Shizuku on this Android version")
+                    Method.UNAVAILABLE -> Log.d(TAG, "Closing apps needs root or Shizuku on this Android version")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Unable to close locked apps", e)
@@ -132,7 +136,14 @@ object LockedAppCloser {
         false
     }
 
-    private fun forceStop(context: Context, packageName: String) {
+    private fun forceStopWithRoot(context: Context, packageName: String) {
+        if (RootConnection.act(RootProtocol.Action.FORCE_STOP, packageName) != true) {
+            Log.e(TAG, "Force stop failed, falling back")
+            killBackground(context, packageName)
+        }
+    }
+
+    private fun forceStopWithShizuku(context: Context, packageName: String) {
         try {
             SystemServiceHelper.getSystemService(Context.ACTIVITY_SERVICE)
                 .let(::ShizukuBinderWrapper)

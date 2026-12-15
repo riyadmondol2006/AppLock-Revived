@@ -1161,8 +1161,9 @@ class AppLockAccessibilityService : AccessibilityService() {
         try {
             val serviceClass = when (appLockRepository.getBackendImplementation()) {
                 BackendImplementation.SHIZUKU -> ShizukuAppLockService::class.java
+                BackendImplementation.ROOT -> RootAppLockService::class.java
                 BackendImplementation.USAGE_STATS -> UsageLockService::class.java
-                else -> null
+                BackendImplementation.ACCESSIBILITY -> null
             }
             // The selected backend may already be starting: leave it alone.
             AppLockManager.stopAllOtherServices(this, serviceClass ?: AppLockAccessibilityService::class.java)

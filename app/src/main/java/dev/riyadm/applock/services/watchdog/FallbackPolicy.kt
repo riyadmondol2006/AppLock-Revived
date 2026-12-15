@@ -12,6 +12,8 @@ internal data class BackendHealth(
     val usageServiceRunning: Boolean,
     /** The Shizuku service is monitoring: Shizuku is running and the permission is granted. */
     val shizukuMonitoring: Boolean,
+    /** The root service is monitoring: root was granted and its helper is connected. */
+    val rootMonitoring: Boolean,
 )
 
 /**
@@ -36,7 +38,8 @@ internal object FallbackPolicy {
     /**
      * Backends that may stand in, most preferred first. Accessibility costs nothing extra when it
      * is already connected; Usage Stats only needs usage access. Shizuku never stands in: it is
-     * the backend most likely to be gone, and it can't be started without the user.
+     * the backend most likely to be gone, and it can't be started without the user. Neither does
+     * root: trying it could make the root manager ask the user out of nowhere.
      */
     val FALLBACK_ORDER = listOf(BackendImplementation.ACCESSIBILITY, BackendImplementation.USAGE_STATS)
 
@@ -82,13 +85,14 @@ internal object FallbackPolicy {
         BackendImplementation.ACCESSIBILITY -> health.accessibilityConnected
         BackendImplementation.USAGE_STATS -> health.usageAccessGranted && health.usageServiceRunning
         BackendImplementation.SHIZUKU -> health.shizukuMonitoring
+        BackendImplementation.ROOT -> health.rootMonitoring
     }
 
     /** True when [backend] could stand in: it is connected, or it can be started without the user. */
     fun canTakeOver(backend: BackendImplementation, health: BackendHealth): Boolean = when (backend) {
         BackendImplementation.ACCESSIBILITY -> health.accessibilityConnected
         BackendImplementation.USAGE_STATS -> health.usageAccessGranted
-        BackendImplementation.SHIZUKU -> false
+        BackendImplementation.SHIZUKU, BackendImplementation.ROOT -> false
     }
 
     /** The first backend in [FALLBACK_ORDER] other than [selected] that could stand in, or null. */

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -60,6 +61,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import dev.riyadm.appintro.AppIntro
@@ -74,11 +76,14 @@ import dev.riyadm.applock.core.utils.openAccessibilitySettings
 import dev.riyadm.applock.core.utils.openAppInfoSettings
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.features.appintro.domain.AppIntroManager
+import dev.riyadm.applock.root.RootConnection
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 import dev.riyadm.applock.ui.components.AnimatedCheckmark
 import dev.riyadm.applock.ui.components.ExpressiveShapeIcon
 import dev.riyadm.applock.ui.components.RestrictedSettingsHint
+import dev.riyadm.applock.ui.components.rememberRootRequester
 import dev.riyadm.applock.ui.icons.Accessibility
 import dev.riyadm.applock.ui.icons.BatterySaver
 import dev.riyadm.applock.ui.icons.Display
@@ -90,7 +95,8 @@ import rikka.shizuku.ShizukuProvider
 enum class AppUsageMethod {
     ACCESSIBILITY,
     USAGE_STATS,
-    SHIZUKU
+    SHIZUKU,
+    ROOT
 }
 
 private const val TAG = "AppIntroScreen"
@@ -222,6 +228,10 @@ fun AppIntroScreen(navController: NavController) {
     var usageStatsPermissionGranted by remember { mutableStateOf(context.hasUsagePermission()) }
     var accessibilityServiceEnabled by remember { mutableStateOf(context.isAccessibilityServiceEnabled()) }
     var shizukuPermissionGranted by remember { mutableStateOf(context.isShizukuPermissionGranted()) }
+    val rootStatus by RootConnection.status.collectAsStateWithLifecycle()
+    val rootGranted = rootStatus.state == RootConnection.State.CONNECTED
+    // The row and the button follow the connection; there is nothing else to do once it works.
+    val rootRequester = rememberRootRequester {}
 
     fun refreshPermissions() {
         overlayPermissionGranted = Settings.canDrawOverlays(context)
@@ -450,6 +460,7 @@ fun AppIntroScreen(navController: NavController) {
                 Triple(AppUsageMethod.ACCESSIBILITY, R.string.accessibility_service_title, R.string.accessibility_service_card_desc),
                 Triple(AppUsageMethod.USAGE_STATS, R.string.usage_stats_title, R.string.usage_stats_card_desc),
                 Triple(AppUsageMethod.SHIZUKU, R.string.shizuku_service_title, R.string.shizuku_service_card_desc),
+                Triple(AppUsageMethod.ROOT, R.string.root_service_title, R.string.root_service_card_desc),
             )
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -463,6 +474,7 @@ fun AppIntroScreen(navController: NavController) {
                             AppUsageMethod.ACCESSIBILITY -> Accessibility
                             AppUsageMethod.USAGE_STATS -> Icons.Rounded.QueryStats
                             AppUsageMethod.SHIZUKU -> Icons.Rounded.AutoAwesome
+                            AppUsageMethod.ROOT -> Icons.Rounded.Tag
                         },
                         isSelected = selectedMethod == method,
                         onClick = {
@@ -488,6 +500,7 @@ fun AppIntroScreen(navController: NavController) {
     val accessibilityTitle = stringResource(R.string.accessibility_service_title)
     val usageTitle = stringResource(R.string.app_intro_usage_stats_title)
     val shizukuTitle = stringResource(R.string.shizuku_service_title)
+    val rootTitle = stringResource(R.string.root_service_title)
 
     val methodSpecificPage = when (selectedMethod) {
         AppUsageMethod.ACCESSIBILITY -> IntroPage(
@@ -568,6 +581,27 @@ fun AppIntroScreen(navController: NavController) {
                 }
             }
         )
+
+        AppUsageMethod.ROOT -> IntroPage(
+            title = rootTitle,
+            description = stringResource(R.string.app_intro_root_desc),
+            icon = Icons.Rounded.Tag,
+            heroShape = MaterialShapes.Gem,
+            nextButtonText = labelFor(rootGranted),
+            content = {
+                PermissionRow(rootTitle, Icons.Rounded.Tag, rootGranted, rootRequester::request)
+            },
+            onNext = {
+                gate(RootConnection.isConnected, rootRequester::request).also {
+                    if (it) {
+                        context.appLockRepository().setBackendImplementation(BackendImplementation.ROOT)
+                        runCatching {
+                            context.startService(Intent(context, RootAppLockService::class.java))
+                        }.onFailure { e -> Log.w(TAG, "Unable to start root service", e) }
+                    }
+                }
+            }
+        )
     }
 
     val finalPage = IntroPage(
@@ -582,6 +616,7 @@ fun AppIntroScreen(navController: NavController) {
                 AppUsageMethod.ACCESSIBILITY -> accessibilityServiceEnabled
                 AppUsageMethod.USAGE_STATS -> usageStatsPermissionGranted
                 AppUsageMethod.SHIZUKU -> shizukuPermissionGranted
+                AppUsageMethod.ROOT -> RootConnection.isConnected
             }
 
             val allPermissionsGranted =

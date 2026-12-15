@@ -15,6 +15,8 @@ import dev.riyadm.applock.core.utils.hasUsagePermission
 import dev.riyadm.applock.core.utils.isAccessibilityServiceEnabled
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
+import dev.riyadm.applock.root.RootConnection
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
@@ -31,6 +33,7 @@ enum class MissingPermission(@StringRes val titleResId: Int, @StringRes val desc
         R.string.permission_warning_usage_stats_desc
     ),
     SHIZUKU(R.string.permission_warning_shizuku_title, R.string.permission_warning_shizuku_desc),
+    ROOT(R.string.permission_warning_root_title, R.string.permission_warning_root_desc),
     DEVICE_ADMIN(
         R.string.permission_warning_device_admin_title,
         R.string.permission_warning_device_admin_desc
@@ -81,6 +84,7 @@ fun BackendImplementation.labelRes(): Int = when (this) {
     BackendImplementation.ACCESSIBILITY -> R.string.applist_backend_accessibility
     BackendImplementation.USAGE_STATS -> R.string.applist_backend_usage_stats
     BackendImplementation.SHIZUKU -> R.string.applist_backend_shizuku
+    BackendImplementation.ROOT -> R.string.applist_backend_root
 }
 
 fun Context.readProtectionStatus(): ProtectionStatus {
@@ -97,6 +101,7 @@ fun Context.readProtectionStatus(): ProtectionStatus {
             MissingPermission.USAGE_STATS
 
         backend == BackendImplementation.SHIZUKU && !isShizukuGranted() -> MissingPermission.SHIZUKU
+        backend == BackendImplementation.ROOT && RootConnection.lastFailure != null -> MissingPermission.ROOT
         else -> null
     }
 
@@ -114,6 +119,7 @@ fun Context.readProtectionStatus(): ProtectionStatus {
         BackendImplementation.ACCESSIBILITY -> AppLockAccessibilityService.isServiceRunning
         BackendImplementation.USAGE_STATS -> UsageLockService.isServiceRunning
         BackendImplementation.SHIZUKU -> ShizukuAppLockService.isServiceRunning
+        BackendImplementation.ROOT -> RootAppLockService.isServiceRunning
     }
 
     val pauseRemaining = repository.getProtectionPauseRemainingMs()

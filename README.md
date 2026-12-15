@@ -40,7 +40,7 @@
 ## About
 
 App Lock Revived is a maintained fork of [AppLock by Pranav Purwar (aload0)](https://github.com/aload0/AppLock).
-It locks any app behind a PIN, pattern, password or biometrics, with no root, no ads and no tracking.
+It locks any app behind a PIN, pattern, password or biometrics. Root isn't needed, and there are no ads and no tracking.
 Version 3.0 is a full redesign in Google's Material 3 Expressive style, plus security hardening,
 a batch of bug fixes for long-standing upstream issues, and features users kept asking for.
 
@@ -56,7 +56,7 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
   "Lock profile" Quick Settings tile
 - **Trusted Wi-Fi:** optionally skip the lock on networks you trust. Two-step apps and App Lock itself always lock,
   and everything re-locks the moment you leave the network
-- Three detection methods: Accessibility service, Usage stats, or Shizuku
+- Four detection methods: Accessibility service, Usage stats, Shizuku, or **Root** (Magisk, KernelSU, APatch)
 - Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off
 - Lock newly installed apps automatically
 - "Lock all now" Quick Settings tile, and optionally close locked apps when the screen turns off
@@ -100,6 +100,20 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.3
+
+- **Root detection method:** on a rooted phone, App Lock can detect apps directly, without the accessibility service
+  or Shizuku. The lock screen comes up before the app has drawn anything. While it is selected, root also does what
+  needed Shizuku before: force-stopping locked apps and blocking uninstalls. Pick it under **Settings → Backend &
+  advanced**. Magisk asks you; in KernelSU and APatch, allow App Lock Revived in the Superuser list first. If root
+  goes away, another allowed method takes over until it is back.
+- **Changed settings are always applied:** since 3.1.1, turning protection off or on, pausing it or switching the
+  detection method could be ignored by the running lock service until the app was restarted.
+- **Shizuku method fixed:** it didn't lock anything on Android 12 and some versions of 13, and an unlocked app could
+  stay unlocked after you left it.
+- **No gap if the lock screen doesn't open:** when Android refuses to open it, it is opened again after half a second
+  (Root and Shizuku).
 
 ## What's new in 3.2.1
 
@@ -229,7 +243,7 @@ must target the package, for example with `-p dev.riyadm.applock`.
 
 | Permission | Why |
 |---|---|
-| Accessibility / Usage access / Shizuku | Detect when a locked app opens (you pick one) |
+| Accessibility / Usage access / Shizuku / root | Detect when a locked app opens (you pick one) |
 | Display over other apps | Draw the lock screen |
 | Notifications, ignore battery optimization | Keep protection running reliably |
 | Camera *(optional)* | Intruder selfie, only if you turn it on |

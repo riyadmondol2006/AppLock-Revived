@@ -7,6 +7,7 @@ import dev.riyadm.applock.features.antiuninstall.domain.UninstallBlocker
 import dev.riyadm.applock.features.antiuninstall.domain.checkShizukuState
 import dev.riyadm.applock.features.applist.domain.InstalledApp
 import dev.riyadm.applock.features.applist.ui.PackageToggleViewModel
+import dev.riyadm.applock.root.RootConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +26,7 @@ sealed interface AntiUninstallEvent {
 }
 
 /**
- * The system is the source of truth for uninstall blocking: while Shizuku is available the
+ * The system is the source of truth for uninstall blocking: while Shizuku or root is available the
  * stored list is reconciled with the real state, so packages blocked earlier (e.g. before the
  * app's data was cleared) show up and can be released.
  */
@@ -54,20 +55,21 @@ class AntiUninstallViewModel(application: Application) : PackageToggleViewModel(
             Shizuku.addBinderDeadListener(binderDead)
             Shizuku.addRequestPermissionResultListener(permissionResult)
         }
+        viewModelScope.launch { RootConnection.status.collect { refreshShizukuState() } }
         load()
     }
 
     override fun readChecked(): Set<String> = repository.getAntiUninstallApps()
 
     override suspend fun onAppsLoaded(apps: List<InstalledApp>) {
-        if (_shizukuState.value == ShizukuState.READY) syncWithSystem()
+        if (_shizukuState.value.canChange) syncWithSystem()
     }
 
     fun refreshShizukuState() {
         val previous = _shizukuState.value
         val current = checkShizukuState(getApplication())
         _shizukuState.value = current
-        if (current == ShizukuState.READY && previous != ShizukuState.READY && allApps.value != null) {
+        if (current.canChange && !previous.canChange && allApps.value != null) {
             viewModelScope.launch { syncWithSystem() }
         }
     }
@@ -92,9 +94,9 @@ class AntiUninstallViewModel(application: Application) : PackageToggleViewModel(
     }
 
     fun setProtected(packageName: String, protect: Boolean) {
-        if (_shizukuState.value != ShizukuState.READY) {
+        if (!_shizukuState.value.canChange) {
             refreshShizukuState()
-            if (_shizukuState.value != ShizukuState.READY) {
+            if (!_shizukuState.value.canChange) {
                 events.trySend(AntiUninstallEvent.NeedsShizuku)
                 return
             }
@@ -132,7 +134,7 @@ class AntiUninstallViewModel(application: Application) : PackageToggleViewModel(
 
     /** Releases every package on the device that is blocked from uninstalling. */
     fun removeAllProtection() {
-        if (_shizukuState.value != ShizukuState.READY) {
+        if (!_shizukuState.value.canChange) {
             events.trySend(AntiUninstallEvent.NeedsShizuku)
             return
         }

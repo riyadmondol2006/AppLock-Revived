@@ -112,7 +112,7 @@
     <string name="anti_uninstall_ready_title">Shizuku is connected</string>
     <string name="anti_uninstall_ready_desc">Protected apps can\'t be uninstalled until you turn their switch off here. Shizuku is only needed while changing protection.</string>
     <string name="anti_uninstall_not_installed_title">Shizuku isn\'t installed</string>
-    <string name="anti_uninstall_not_installed_desc">Shizuku (or Sui on rooted devices) is needed to block uninstalls without root. Install it to change protection.</string>
+    <string name="anti_uninstall_not_installed_desc">Shizuku (or Sui on rooted devices) is needed to block uninstalls without root. Install it to change protection. On a rooted phone you can also pick Root as the detection method.</string>
     <string name="anti_uninstall_not_running_title">Shizuku isn\'t running</string>
     <string name="anti_uninstall_not_running_desc">Open Shizuku and start it with wireless debugging or root, then come back. Your current protection stays in place.</string>
     <string name="anti_uninstall_permission_title">Shizuku permission needed</string>

@@ -129,10 +129,12 @@ import dev.riyadm.applock.features.lockscreen.ui.canUseBiometrics
 import dev.riyadm.applock.features.profiles.ui.ProfileSelector
 import dev.riyadm.applock.features.profiles.ui.displayName
 import dev.riyadm.applock.features.recovery.ui.RecoveryCodePrompt
+import dev.riyadm.applock.root.RootConnection
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.features.applist.ui.ProtectionStatus.State
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import dev.riyadm.applock.ui.components.AccessibilityServiceGuideDialog
+import dev.riyadm.applock.ui.components.rememberRootRequester
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -176,12 +178,25 @@ fun MainScreen(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         mainViewModel.refresh()
+        // The user may come back from allowing it in KernelSU or APatch, which never ask.
+        if (repository.getBackendImplementation() == BackendImplementation.ROOT &&
+            RootConnection.state == RootConnection.State.NO_SU
+        ) {
+            RootConnection.connect(context)
+        }
         statusCheck++
     }
 
     // The watchdog switched to or from a fallback backend while this screen is shown.
     val watchdogState by ProtectionWatchdog.state.collectAsStateWithLifecycle()
     LaunchedEffect(watchdogState) { statusCheck++ }
+
+    val rootStatus by RootConnection.status.collectAsStateWithLifecycle()
+    LaunchedEffect(rootStatus) { statusCheck++ }
+    val rootRequester = rememberRootRequester {
+        AppLockServiceStarter.startAppropriateServices(context, repository)
+        statusCheck++
+    }
 
     LaunchedEffect(statusCheck) {
         status = withContext(Dispatchers.IO) { context.readProtectionStatus() }
@@ -238,6 +253,7 @@ fun MainScreen(
     fun handlePermission(permission: MissingPermission) {
         when (permission) {
             MissingPermission.ACCESSIBILITY -> showAccessibilityGuide = true
+            MissingPermission.ROOT -> rootRequester.request()
             else -> context.requestPermission(permission)
         }
     }
@@ -979,6 +995,9 @@ private fun Context.requestPermission(permission: MissingPermission) {
             MissingPermission.USAGE_STATS -> startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
             MissingPermission.SHIZUKU -> requestShizukuPermission()
+
+            // Asked for by the screen itself (see rememberRootRequester).
+            MissingPermission.ROOT -> Unit
 
             MissingPermission.DEVICE_ADMIN -> {
                 val component = ComponentName(this, DeviceAdmin::class.java)

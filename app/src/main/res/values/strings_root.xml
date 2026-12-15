@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Root as a detection method, beside Accessibility, Usage stats and Shizuku -->
+    <string name="applist_backend_root">Root</string>
+    <string name="settings_backend_root_title">Root</string>
+    <string name="settings_backend_root_desc">For rooted phones (Magisk, KernelSU, APatch). Detects apps directly, without the accessibility service or Shizuku</string>
+    <string name="root_waiting">Waiting for root access…</string>
+
+    <!-- Setup -->
+    <string name="root_service_title">Root</string>
+    <string name="root_service_card_desc">For rooted phones only (Magisk, KernelSU, APatch). Needs neither the accessibility service nor Shizuku.</string>
+    <string name="app_intro_root_desc">App Lock Revived uses root only to see which app is open, to close locked apps and to block uninstalls if you turn those on.\n\nMagisk asks you now. In KernelSU or APatch, allow App Lock Revived in the manager app first.</string>
+
+    <!-- Status card -->
+    <string name="permission_warning_root_title">Root access</string>
+    <string name="permission_warning_root_desc">Detects when a locked app opens.</string>
+
+    <!-- Root access couldn't be used -->
+    <string name="root_dialog_no_su_title">Root isn\'t available</string>
+    <string name="root_dialog_no_su_text">This phone isn\'t rooted, or App Lock Revived isn\'t allowed to use root yet.</string>
+    <string name="root_dialog_no_su_hint">KernelSU and APatch don\'t ask. Open the manager app, find App Lock Revived in its Superuser list and allow it, then try again.</string>
+    <string name="root_dialog_denied_title">Root access was denied</string>
+    <string name="root_dialog_denied_text">Your root manager didn\'t let App Lock Revived use root.</string>
+    <string name="root_dialog_denied_hint">Allow App Lock Revived in the Superuser list of your root manager, then try again.</string>
+    <string name="root_dialog_failed_title">Root didn\'t work</string>
+    <string name="root_dialog_failed_text">Root access was given, but the helper that detects apps couldn\'t start.</string>
+    <string name="root_dialog_failed_hint">Turn on Debug logging in Settings and try again to record why. Another detection method can be used meanwhile.</string>
+    <string name="root_dialog_retry">Try again</string>
+    <!-- %1$s: name of the root manager app, e.g. KernelSU -->
+    <string name="root_dialog_open_manager">Open %1$s</string>
+
+    <!-- Protection service -->
+    <string name="service_channel_name_root">Protection service (Root)</string>
+    <string name="service_notification_text_root">Protecting your apps with root</string>
+    <string name="service_notification_waiting_root">Waiting for root access…</string>
+
+    <!-- Features that use root while it is the detection method -->
+    <string name="hardening_close_apps_desc_root">Uses root to force-stop locked apps when the screen turns off or you use Lock all now. They stop playing media and won\'t get notifications until you open them again. System apps, your launcher and keyboard are never closed.</string>
+    <string name="anti_uninstall_root_title">Using root</string>
+    <string name="anti_uninstall_root_desc">Protected apps can\'t be uninstalled until you turn their switch off here. Shizuku isn\'t needed while Root is your detection method.</string>
+</resources>

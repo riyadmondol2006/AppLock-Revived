@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Lock screen activity used by the Shizuku and Usage Stats backends.
+ * Lock screen activity used by the Shizuku, root and Usage Stats backends.
  * It can only be left by authenticating or by going to the home screen.
  */
 class PasswordOverlayActivity : FragmentActivity() {

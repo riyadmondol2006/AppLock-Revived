@@ -5,7 +5,7 @@
     <string name="hardening_close_apps_title">Close locked apps when the screen turns off</string>
     <string name="hardening_close_apps_desc_shizuku">Uses Shizuku to force-stop locked apps when the screen turns off or you use Lock all now. They stop playing media and won\'t get notifications until you open them again. System apps, your launcher and keyboard are never closed.</string>
     <string name="hardening_close_apps_desc_background">Closes locked apps that are running in the background when the screen turns off or you use Lock all now. The app you were using may keep running; with Shizuku every locked app is closed. System apps, your launcher and keyboard are never closed.</string>
-    <string name="hardening_close_apps_desc_unavailable">Needs Shizuku: since Android 14, apps can only close other apps through Shizuku. With it, locked apps are force-stopped when the screen turns off and won\'t get notifications until you open them again.</string>
+    <string name="hardening_close_apps_desc_unavailable">Needs Shizuku or the Root detection method: since Android 14, an app can\'t close other apps by itself. With one of them, locked apps are force-stopped when the screen turns off and won\'t get notifications until you open them again.</string>
     <string name="hardening_pattern_size_title">Pattern size</string>
     <string name="hardening_pattern_size_desc">Size of the pattern grid on the lock screen and when setting a pattern</string>
     <string name="hardening_pattern_size_small">Small</string>

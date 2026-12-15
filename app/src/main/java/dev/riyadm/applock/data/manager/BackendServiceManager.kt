@@ -3,6 +3,7 @@ package dev.riyadm.applock.data.manager
 import android.util.Log
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
+import dev.riyadm.applock.services.RootAppLockService
 import dev.riyadm.applock.services.ShizukuAppLockService
 import dev.riyadm.applock.services.UsageLockService
 
@@ -46,6 +47,7 @@ class BackendServiceManager {
             AppLockAccessibilityService::class.java -> BackendImplementation.ACCESSIBILITY
             UsageLockService::class.java -> BackendImplementation.USAGE_STATS
             ShizukuAppLockService::class.java -> BackendImplementation.SHIZUKU
+            RootAppLockService::class.java -> BackendImplementation.ROOT
             else -> null
         }
     }
