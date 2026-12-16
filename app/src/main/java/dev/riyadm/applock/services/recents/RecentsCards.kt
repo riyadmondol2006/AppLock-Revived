@@ -34,12 +34,16 @@ data class HiddenCard(val packageName: String, val bounds: CardRect)
  */
 object RecentsCards {
 
+    /** Package of the view names in Android's own launcher, and in some that were renamed. */
+    const val QUICKSTEP_NAMESPACE = "com.android.launcher3"
+
     /** View that holds the cards in launchers based on Quickstep. */
     const val QUICKSTEP_PANEL_ID = "overview_panel"
 
     /**
      * A card in those launchers. Up to Android 15 every card is a `task`, split-screen pairs
-     * included; newer versions (seen on Android 17) have a name for each kind.
+     * included; newer versions (seen on Android 17) have a name for each kind, and Android 13
+     * has none at all, only for the [QUICKSTEP_PREVIEW_ID] in it.
      */
     val QUICKSTEP_CARD_IDS = listOf("task", "task_view_single")
 
@@ -219,6 +223,19 @@ object RecentsCards {
         if (padX == 0 && padY == 0) return bounds
         return CardRect(bounds.left - padX, bounds.top - padY, bounds.right + padX, bounds.bottom + padY)
     }
+
+    /** Launchers report cards beside the screen with their left and right swapped. */
+    fun isOnScreen(bounds: CardRect, screen: CardRect): Boolean =
+        !bounds.isEmpty && bounds.right > screen.left && bounds.left < screen.right &&
+                bounds.bottom > screen.top && bounds.top < screen.bottom
+
+    /** The smallest rectangle around all [parts]. */
+    fun unionOf(parts: List<CardRect>): CardRect = CardRect(
+        left = parts.minOf { it.left },
+        top = parts.minOf { it.top },
+        right = parts.maxOf { it.right },
+        bottom = parts.maxOf { it.bottom }
+    )
 
     /** Extends a cover cut off by the screen edge past it, so its rounded corners don't show there. */
     fun bleedOffScreen(bounds: CardRect, screen: CardRect, bleed: Int): CardRect = CardRect(

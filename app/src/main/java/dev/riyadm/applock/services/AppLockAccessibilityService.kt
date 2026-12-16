@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
@@ -67,6 +68,15 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     /** Package the lock overlay currently protects (also while it is hidden for a biometric prompt). */
     private var overlayPackage: String? = null
+
+    /** When the lock of [overlayPackage] was put up. */
+    private var lockRaisedAt = 0L
+
+    /** When the app under the lock started to leave the screen (see [takeDownLock]); 0 if it isn't. */
+    private var leavingSince = 0L
+
+    /** When another window became the active one after that; 0 if none has yet. */
+    private var leftAt = 0L
 
     /** Apps the user backed out of from the lock screen; scans don't re-lock them until reopened. */
     private val exitedPackages = mutableSetOf<String>()
@@ -127,6 +137,24 @@ class AppLockAccessibilityService : AccessibilityService() {
         private val PACKAGE_INSTALLER_PACKAGES = InstallerFlows.PACKAGES
         private const val HOST_ACTIVITY_CACHE_LIMIT = 256
         private const val WINDOW_SCAN_DELAY_MS = 150L
+
+        /** How often to look whether the app under the lock is gone, and for how long at most. */
+        private const val LEAVING_CHECK_MS = 50L
+        private const val MAX_LEAVING_MS = 10_000L
+
+        /** How long an app can still be seen shrinking away after the home app became active. */
+        private const val CLOSING_ANIMATION_MS = 350L
+
+        /** How long after the first sign of an app its window may still be missing from the list. */
+        private const val APP_START_MS = 1_000L
+
+        /** Looks after a lock was taken down without being unlocked, or was kept after all. */
+        private val LATE_SCAN_DELAYS_MS = longArrayOf(600L, 1_500L, 3_000L)
+
+        @SuppressLint("InlinedApi")
+        private const val TOP_WINDOW_CHANGES = AccessibilityEvent.WINDOWS_CHANGE_ADDED or
+                AccessibilityEvent.WINDOWS_CHANGE_REMOVED or AccessibilityEvent.WINDOWS_CHANGE_LAYER or
+                AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
         private const val EXIT_SUPPRESSION_MS = 1_000L
         private const val EXIT_VERIFY_DELAY_MS = 1_200L
         private const val LAUNCHER_CACHE_MS = 60_000L
@@ -207,6 +235,8 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private val windowScanRunnable = Runnable { scanVisibleWindows() }
+    private val leavingCheck = Runnable { checkLeaving() }
+    private val lateWindowScan = Runnable { if (instance === this) scanVisibleWindows() }
 
     override fun onCreate() {
         super.onCreate()
@@ -282,10 +312,13 @@ class AppLockAccessibilityService : AccessibilityService() {
     private fun handleAccessibilityEvent(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString()
         if (packageName == null) {
-            // Window add / remove events often carry no package. While a lock is on screen, the
-            // window it covers can go away without any other event (an uninstall dialog that
-            // closes on its own, a Gemini overlay timing out), so look again.
-            if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && overlayPackage != null) {
+            // These events carry no package. An app can come back on screen with nothing else: a
+            // swipe to Recents that ends where it began takes its lock down, and the app then
+            // gets no event of its own. A window that a lock covers can also go away like this
+            // (an uninstall dialog that closes on its own, a Gemini overlay timing out).
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && changesWhatIsOnTop(event) &&
+                (overlayPackage != null || config.lockedApps().isNotEmpty())
+            ) {
                 scheduleWindowScan()
             }
             return
@@ -359,11 +392,10 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private fun onRecentsCandidateEvent(event: AccessibilityEvent, packageName: String) {
-        val launchers = launcherPackages()
         // Phones whose launcher has no Recents of its own use an activity of SystemUI.
         val isSystemRecents = packageName == SystemComponents.SYSTEMUI_PACKAGE &&
                 event.className in AppLockConstants.KNOWN_RECENTS_CLASSES
-        if (packageName !in launchers && !isSystemRecents) return
+        if (packageName !in recentsHosts() - SystemComponents.SYSTEMUI_PACKAGE && !isSystemRecents) return
         val newWindow = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         val isLeaving = event.contentChangeTypes and
                 AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0
@@ -372,9 +404,14 @@ class AppLockAccessibilityService : AccessibilityService() {
             newWindow = newWindow,
             title = title.takeUnless { isLeaving },
             closedTitle = title.takeIf { isLeaving },
-            recentsHosts = launchers + SystemComponents.SYSTEMUI_PACKAGE
+            recentsHosts = recentsHosts(),
+            onlyRecents = isSystemRecents || packageName == systemRecentsPackage && packageName != defaultHomePackage
         )
     }
+
+    /** The apps that can show the Recents screen. */
+    private fun recentsHosts(): Set<String> =
+        launcherPackages() + setOfNotNull(systemRecentsPackage, SystemComponents.SYSTEMUI_PACKAGE)
 
     /** Locked apps that would ask for authentication if they were opened right now. */
     private fun packagesHiddenInRecents(): Set<String> {
@@ -479,6 +516,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         val previous = lastForegroundPackage
         lastForegroundPackage = packageName
         if (previous != packageName) triggeringPackage = previous
+        if (packageName == overlayPackage && previous in recentsHosts()) {
+            // Opened again before its lock was down.
+            leavingSince = 0L
+            overlayManager?.regainFocus(reopened = true)
+        }
 
         // Switching apps closes an assist overlay that the window list can't show us.
         hostedOverlay?.let {
@@ -513,7 +555,7 @@ class AppLockAccessibilityService : AccessibilityService() {
                 if (overlay != null && overlay != packageName && overlay !in snapshot.appPackages &&
                     !isFloatingGuardOnScreen(overlay, snapshot)
                 ) {
-                    dismissOverlay()
+                    takeDownLock(goingHome = packageName in recentsHosts())
                 }
             }
             // Windows that are animating out are still listed; look again once they settle.
@@ -583,17 +625,23 @@ class AppLockAccessibilityService : AccessibilityService() {
         }
 
         overlayPackage = packageName
+        if (current != packageName) {
+            leavingSince = 0L
+            lockRaisedAt = SystemClock.uptimeMillis()
+        }
         AppLockManager.isLockScreenShown.set(true)
         manager.showOverlay(
             lockedPackageName = packageName,
             triggeringPackageName = triggeringPackage,
             onUnlock = {
                 if (overlayPackage == packageName) overlayPackage = null
+                leavingSince = 0L
                 AppLockManager.unlockApp(packageName)
                 AppLockManager.isLockScreenShown.set(false)
             },
             onExit = {
                 if (overlayPackage == packageName) overlayPackage = null
+                leavingSince = 0L
                 exitedPackages.add(packageName)
                 exitSuppressedUntil = SystemClock.uptimeMillis() + EXIT_SUPPRESSION_MS
                 // Going home closes the Gemini overlay / screen this lock was raised for.
@@ -814,11 +862,81 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private fun dismissOverlay() {
-        if (overlayPackage == null) return
+        val packageName = overlayPackage ?: return
         overlayPackage = null
+        leavingSince = 0L
+        mainHandler.removeCallbacks(leavingCheck)
         overlayManager?.removeOverlay()
         AppLockManager.isLockScreenShown.set(false)
+        // Taken down because the app seemed to be gone. Make sure that it stays gone.
+        mainHandler.removeCallbacks(lateWindowScan)
+        if (!AppLockManager.isAppTemporarilyUnlocked(packageName)) scheduleLateScans()
     }
+
+    private fun scheduleLateScans() {
+        mainHandler.removeCallbacks(lateWindowScan)
+        LATE_SCAN_DELAYS_MS.forEach { mainHandler.postDelayed(lateWindowScan, it) }
+    }
+
+    /**
+     * The app under the lock is no longer in front. When it went to the launcher ([goingHome]) it
+     * can still be visible: a swipe up drags the app along for as long as the finger stays down,
+     * and may end in the app again. So the lock stays until the launcher is really active, or until
+     * the app's card in Recents is covered.
+     *
+     * The system launcher becomes active once the app is gone. With any other home app, that app
+     * and the separate Recents screen do so right away, with the app still shrinking on top.
+     */
+    private fun takeDownLock(goingHome: Boolean) {
+        val packageName = overlayPackage ?: return
+        if (!goingHome || packageName in FLOATING_GUARD_KEYS) {
+            dismissOverlay()
+            return
+        }
+        if (leavingSince != 0L) return
+        leavingSince = SystemClock.uptimeMillis()
+        leftAt = 0L
+        // The overlay has the input focus, which would keep any other window from becoming active.
+        overlayManager?.releaseFocus()
+        if (isRecentsGuardActive()) recentsGuard.onLockedAppLeaving(recentsHosts())
+        mainHandler.postDelayed(leavingCheck, LEAVING_CHECK_MS)
+    }
+
+    private fun checkLeaving() {
+        val locked = overlayPackage
+        if (locked == null || leavingSince == 0L) return
+        val active = try {
+            windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && (it.isActive || it.isFocused) }
+                ?.root?.packageName?.toString()
+                // The fingerprint prompt of the lock says nothing about the app under it.
+                ?.takeUnless { it == packageName && AppLockManager.isBiometricAuthInProgress() }
+        } catch (_: Exception) {
+            null
+        }
+        val now = SystemClock.uptimeMillis()
+        if (active == locked) {
+            // It didn't leave after all, or it was opened again right away. It can also be active
+            // for a moment on the way out, when a fingerprint prompt over it closes.
+            leavingSince = 0L
+            overlayManager?.regainFocus(reopened = leftAt != 0L)
+            scheduleLateScans()
+            return
+        }
+        if (active != null && leftAt == 0L) leftAt = now
+        val mayStillShow = active in recentsHosts() && defaultHomePackage != systemRecentsPackage
+        val isGone = active != null && (!mayStillShow || now - leftAt >= CLOSING_ANIMATION_MS)
+        if (isGone || recentsGuard.isCovering(locked) || now - leavingSince >= MAX_LEAVING_MS) {
+            dismissOverlay()
+        } else {
+            // A fingerprint prompt that ended on the way out gave the lock its focus back.
+            overlayManager?.releaseFocus()
+            mainHandler.postDelayed(leavingCheck, LEAVING_CHECK_MS)
+        }
+    }
+
+    /** Whether a window came, went or got to the front, as opposed to merely moving or resizing. */
+    private fun changesWhatIsOnTop(event: AccessibilityEvent): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.P || event.windowChanges and TOP_WINDOW_CHANGES != 0
 
     private fun scheduleWindowScan() {
         mainHandler.removeCallbacks(windowScanRunnable)
@@ -893,10 +1011,18 @@ class AppLockAccessibilityService : AccessibilityService() {
             val currentOverlay = overlayPackage
             if (currentOverlay != null &&
                 currentOverlay !in snapshot.appPackages &&
-                currentOverlay !in snapshot.floatingPackages &&
-                currentOverlay != foreground
+                currentOverlay !in snapshot.floatingPackages
             ) {
-                dismissOverlay()
+                val top = snapshot.appPackages.firstOrNull()
+                if (currentOverlay != foreground) {
+                    takeDownLock(goingHome = foreground in recentsHosts())
+                } else if (top != null && top in recentsHosts()) {
+                    // The launcher can get to the front without an event of its own, when Home is
+                    // pressed over a fingerprint prompt. An app that has just been opened isn't
+                    // listed at first either, so don't be too quick about it.
+                    val tooEarly = lockRaisedAt + APP_START_MS - SystemClock.uptimeMillis()
+                    if (tooEarly <= 0) onForegroundChanged(top) else mainHandler.postDelayed(lateWindowScan, tooEarly)
+                }
             }
 
             if (overlayPackage == null && !AppLockManager.isBiometricAuthInProgress()) {
@@ -1132,6 +1258,18 @@ class AppLockAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var defaultHomePackage: String? = null
+
+    /** The app Android opens for Recents. It stays the same when another home app is selected. */
+    private val systemRecentsPackage: String? by lazy {
+        try {
+            val id = Resources.getSystem().getIdentifier("config_recentsComponentName", "string", "android")
+            if (id == 0) null else ComponentName.unflattenFromString(resources.getString(id))?.packageName
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun launcherPackages(): Set<String> {
         val now = SystemClock.uptimeMillis()
         if (launcherPackages.isNotEmpty() && now - launcherPackagesLoadedAt < LAUNCHER_CACHE_MS) {
@@ -1148,6 +1286,7 @@ class AppLockAccessibilityService : AccessibilityService() {
                     (it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
                             it.activityInfo.packageName != packageName
                 }?.activityInfo?.packageName
+            defaultHomePackage = defaultHome
             setOfNotNull(defaultHome, systemHome)
                 .filter { it != packageName && it != "android" }
                 .toSet()

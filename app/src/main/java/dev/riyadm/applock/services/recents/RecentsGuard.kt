@@ -46,6 +46,10 @@ internal class RecentsGuard(
     @Volatile
     private var enabled = false
 
+    /** Apps whose card is covered right now. */
+    @Volatile
+    private var coveredPackages: Set<String> = emptySet()
+
     /** Packages whose windows can be a Recents screen. */
     @Volatile
     private var hosts: Set<String> = emptySet()
@@ -78,11 +82,10 @@ internal class RecentsGuard(
     // Worker thread only.
     private var lastProbeAt = 0L
 
-    /** Root of the launcher's window, kept because asking for it again costs a round trip. */
-    private var launcherRoot: AccessibilityNodeInfo? = null
-    private var launcherPackage = ""
-    private var launcherIds = LauncherIds()
-    private var launcherRootAt = 0L
+    /** The window looked at last, kept because asking for it again costs a round trip. */
+    private var window: LauncherWindow? = null
+    private var windowAt = 0L
+    private val idsByHost = HashMap<String, LauncherIds>()
 
     /** Recents is open. [panel] is only set for launchers whose cards have to be searched for. */
     private var following = false
@@ -108,11 +111,28 @@ internal class RecentsGuard(
     private val lateProbe = Runnable {
         guarded {
             if (!following) lookForRecents(deep = false)
-            // Not Recents after all: don't leave the prepared window behind.
-            if (!following) publish(null)
         }
     }
     private val tick = Runnable { guarded(::follow) }
+
+    /**
+     * Looks again a few times after something that may have opened Recents. The cards can stay
+     * invisible for part of the animation, and no event tells when that is over.
+     */
+    private var watchStep = 0
+    private val watch: Runnable = Runnable {
+        guarded {
+            if (!following) lookForRecents(deep = true)
+            if (following) return@guarded
+            // Not Recents after all: don't leave the prepared window behind.
+            if (watchStep >= WATCH_DELAYS_MS.size) {
+                publish(null)
+                logWindow()
+            } else {
+                scheduleWatch()
+            }
+        }
+    }
 
     /** Turns the guard on or off; main thread. */
     fun setEnabled(enable: Boolean) {
@@ -133,6 +153,9 @@ internal class RecentsGuard(
         }
     }
 
+    /** Whether Recents is open and the card of [packageName] is covered. Any thread. */
+    fun isCovering(packageName: String): Boolean = packageName in coveredPackages
+
     /** Locked apps or the language changed: load the names ahead of time, off the main thread. */
     fun refreshLabels() {
         recentsTitle = null
@@ -146,9 +169,16 @@ internal class RecentsGuard(
     /**
      * The launcher (or the system's Recents activity) reported a change; main thread.
      * [title] is the text of a new window or pane, [closedTitle] that of a pane that went away,
-     * [recentsHosts] the packages that can show Recents.
+     * [recentsHosts] the packages that can show Recents, [onlyRecents] whether this one shows
+     * nothing else.
      */
-    fun onLauncherEvent(newWindow: Boolean, title: String?, closedTitle: String?, recentsHosts: Set<String>) {
+    fun onLauncherEvent(
+        newWindow: Boolean,
+        title: String?,
+        closedTitle: String?,
+        recentsHosts: Set<String>,
+        onlyRecents: Boolean,
+    ) {
         val worker = handler ?: return
         hosts = recentsHosts
         if (newWindow && !title.isNullOrBlank()) {
@@ -156,16 +186,43 @@ internal class RecentsGuard(
             lastTitleAt = SystemClock.uptimeMillis()
             if (title == recentsTitle) cover.prepare()
         }
+        if (newWindow && onlyRecents && closedTitle == null) cover.prepare()
         if (closedTitle != null && closedTitle == recentsTitle) {
-            worker.postAtFrontOfQueue { guarded(::stop) }
+            worker.postAtFrontOfQueue {
+                guarded {
+                    stop()
+                    // The title was only learned; make sure that it really was Recents that closed.
+                    startWatch()
+                }
+            }
             return
         }
-        if (newWindow) deepProbe.set(true)
+        if (newWindow) {
+            deepProbe.set(true)
+            worker.post { guarded { if (!following) startWatch() } }
+        }
         if (!probePending.compareAndSet(false, true)) return
         worker.post(probe)
         // The last event can arrive just before the cards become visible.
         worker.removeCallbacks(lateProbe)
         worker.postDelayed(lateProbe, LATE_PROBE_MS)
+    }
+
+    /**
+     * A locked app is leaving the screen; main thread. If that is a swipe to Recents, the app is
+     * being dragged along, and the launcher may say nothing more until the finger lifts.
+     */
+    fun onLockedAppLeaving(recentsHosts: Set<String>) {
+        val worker = handler ?: return
+        hosts = recentsHosts
+        cover.prepare()
+        worker.post {
+            guarded {
+                if (following) return@guarded
+                lookForRecents(deep = true)
+                if (!following) startWatch()
+            }
+        }
     }
 
     private fun lookForRecents(deep: Boolean) {
@@ -180,18 +237,11 @@ internal class RecentsGuard(
         lastProbeAt = now
         reloadHidden(now)
         if (hidden.isEmpty()) return
-        var tree = quickstepCards(now, withGroups = deep)
-        if (tree == null && (deep || now - launcherRootAt > ROOT_CACHE_MS)) {
-            if (!findLauncherWindow(now)) return
-            tree = quickstepCards(now, withGroups = deep)
-            // Searching the window takes many round trips; only for launchers with a Recents of their own.
-            if (tree == null && deep && launcherIds.cards.isEmpty()) {
-                panel = findPanel()
-                tree = panel?.let(::snapshotOf)
-            }
-        }
+        val known = window
+        var tree = known?.let { cardsIn(it, now, withGroups = deep) }
+        if (tree == null && (deep || now - windowAt > WINDOW_CACHE_MS)) tree = searchWindows(now, deep)
         if (tree == null) return
-        LogUtils.d(TAG, "Recents opened in $launcherPackage")
+        LogUtils.d(TAG, "Recents opened in ${window?.host}")
         if (recentsTitle == null && now - lastTitleAt < TITLE_WINDOW_MS) recentsTitle = lastTitle
         following = true
         misses = 0
@@ -199,74 +249,199 @@ internal class RecentsGuard(
         cover(tree, now)
     }
 
-    private fun findLauncherWindow(now: Long): Boolean {
-        for (window in service.windows) {
-            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-            val root = window.root ?: continue
-            val host = root.packageName?.toString() ?: continue
-            if (host !in hosts) continue
-            launcherRoot = root
-            launcherRootAt = now
-            if (host != launcherPackage) {
-                launcherPackage = host
-                launcherIds = readLauncherIds(host)
-            }
-            return true
-        }
-        launcherRoot = null
-        return false
+    /**
+     * For the debug log: what the launcher shows when no cards were found. After going home that
+     * is normal; after opening Recents it tells what is different on that phone. Names only.
+     */
+    private fun logWindow() {
+        val target = window?.takeIf { LogUtils.isLoggingEnabled } ?: return
+        LogUtils.d(TAG, "No Recents cards in ${target.host}, views: ${viewNamesIn(target.root).joinToString(" ")}")
     }
 
-    /** The card views this launcher has; each one is a round trip, so others aren't asked for. */
+    private fun startWatch() {
+        watchStep = 0
+        scheduleWatch()
+    }
+
+    private fun scheduleWatch() {
+        val worker = handler ?: return
+        worker.removeCallbacks(watch)
+        worker.postDelayed(watch, WATCH_DELAYS_MS[watchStep++])
+    }
+
+    /** A window that may show Recents. */
+    private class LauncherWindow(val root: AccessibilityNodeInfo, val host: String, val ids: LauncherIds)
+
+    /**
+     * Asks every window of a launcher for cards. There can be two: with another home app selected,
+     * the system's launcher still shows Recents, in a window of its own.
+     */
+    private fun searchWindows(now: Long, deep: Boolean): RecentsNode? {
+        windowAt = now
+        var first: LauncherWindow? = null
+        for (info in service.windows) {
+            if (info.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = info.rootOnly() ?: continue
+            val host = root.packageName?.toString() ?: continue
+            if (host !in hosts) continue
+            val candidate = LauncherWindow(root, host, idsByHost.getOrPut(host) { readLauncherIds(host, root) })
+            if (first == null) first = candidate
+            cardsIn(candidate, now, withGroups = deep)?.let {
+                window = candidate
+                panel = null
+                return it
+            }
+            // Searching a window takes many round trips; only for launchers with a Recents of their own.
+            if (!deep || candidate.ids.isQuickstep) continue
+            val found = findPanelByWalking(root) ?: continue
+            window = candidate
+            panel = found
+            return snapshotOf(found)
+        }
+        window = first
+        return null
+    }
+
+    /** The views this launcher has; each one is a round trip, so others aren't asked for. */
     private class LauncherIds(
+        /** Package of the view names. Not always the launcher's own: some builds rename only the app. */
+        val namespace: String,
         val cards: List<String> = emptyList(),
         val groupCards: List<String> = emptyList(),
+        val hasPreview: Boolean = false,
         val hasSecondPreview: Boolean = false,
-    )
+    ) {
+        val isQuickstep: Boolean get() = cards.isNotEmpty() || hasPreview
+    }
 
-    private fun readLauncherIds(launcher: String): LauncherIds = try {
-        val resources = service.packageManager.getResourcesForApplication(launcher)
-        fun exists(id: String) = resources.getIdentifier(id, "id", launcher) != 0
-        LauncherIds(
-            cards = RecentsCards.QUICKSTEP_CARD_IDS.filter(::exists),
-            groupCards = RecentsCards.QUICKSTEP_GROUP_CARD_IDS.filter(::exists),
-            hasSecondPreview = exists(RecentsCards.QUICKSTEP_SECOND_PREVIEW_ID)
-        )
+    private fun readLauncherIds(host: String, root: AccessibilityNodeInfo): LauncherIds = try {
+        val resources = service.packageManager.getResourcesForApplication(host)
+        // Looking through the window is slow, so only when the usual names aren't there.
+        val candidates = sequenceOf(host, RecentsCards.QUICKSTEP_NAMESPACE) + sequence { yieldAll(namespacesIn(root)) }
+        val found = candidates.distinct().map { namespace ->
+            fun exists(id: String) = resources.getIdentifier(id, "id", namespace) != 0
+            LauncherIds(
+                namespace = namespace,
+                cards = RecentsCards.QUICKSTEP_CARD_IDS.filter(::exists),
+                groupCards = RecentsCards.QUICKSTEP_GROUP_CARD_IDS.filter(::exists),
+                hasPreview = exists(RecentsCards.QUICKSTEP_PANEL_ID) && exists(RecentsCards.QUICKSTEP_PREVIEW_ID),
+                hasSecondPreview = exists(RecentsCards.QUICKSTEP_SECOND_PREVIEW_ID)
+            )
+        }
+        (found.firstOrNull { it.isQuickstep } ?: LauncherIds(host)).also {
+            LogUtils.d(
+                TAG, "$host: names in ${it.namespace}, cards ${it.cards + it.groupCards}, " +
+                        "previews ${it.hasPreview}/${it.hasSecondPreview}"
+            )
+        }
     } catch (e: Exception) {
-        Log.w(TAG, "Couldn't read the view names of $launcher", e)
-        LauncherIds()
+        Log.w(TAG, "Couldn't read the view names of $host", e)
+        LauncherIds(host)
+    }
+
+    /** The packages that the names of the first few views in [root] belong to. */
+    private fun namespacesIn(root: AccessibilityNodeInfo): Set<String> =
+        viewNamesIn(root).mapTo(LinkedHashSet()) { it.substringBefore(':') } - "android"
+
+    private fun viewNamesIn(root: AccessibilityNodeInfo): Set<String> {
+        val found = LinkedHashSet<String>()
+        var budget = NAMESPACE_NODES
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty() && budget-- > 0) {
+            val node = queue.removeFirst()
+            node.viewIdResourceName?.let(found::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return found
     }
 
     /**
-     * The visible cards of a Quickstep launcher, or null when Recents isn't open. Asking by id is
-     * one round trip for all cards, always answers with current positions, and works even when the
-     * launcher hides them from its tree (it does while one of its tips is shown).
+     * The visible cards of a Quickstep launcher, or null when [target] doesn't show Recents. Asking
+     * by id is one round trip for all cards, always answers with current positions, and works even
+     * when the launcher hides them from its tree (it does while one of its tips is shown).
      */
-    private fun quickstepCards(now: Long, withGroups: Boolean): RecentsNode? {
-        val cards = launcherIds.cards.flatMapTo(ArrayList(), ::visibleById)
-        if (withGroups && launcherIds.groupCards.isNotEmpty() &&
+    private fun cardsIn(target: LauncherWindow, now: Long, withGroups: Boolean): RecentsNode? {
+        val ids = target.ids
+        val cards = ids.cards.flatMapTo(ArrayList()) { target.onScreenById(it) }
+        if (withGroups && ids.groupCards.isNotEmpty() &&
             (cards.isEmpty() || groupsOnScreen || now - groupsCheckedAt >= GROUPS_CHECK_MS)
         ) {
-            val groups = launcherIds.groupCards.flatMap(::visibleById)
+            val groups = ids.groupCards.flatMap { target.onScreenById(it) }
             groupsCheckedAt = now
             groupsOnScreen = groups.isNotEmpty()
             cards += groups
         }
-        if (cards.isEmpty()) return null
+        if (cards.isNotEmpty() && !isOpen(target, cards)) return null
+        val nodes = cards.map { it.toCard() }
+            // Around Android 13 the cards themselves have no id, only the pictures in them.
+            .ifEmpty { if (ids.hasPreview) cardsAroundPreviews(target, now, withGroups) else emptyList() }
+        if (nodes.isEmpty()) return null
         return RecentsNode(
             id = RecentsCards.QUICKSTEP_PANEL_ID, text = null, description = null, bounds = screenRect(),
-            children = cards.map {
-                RecentsNode(it.entryName(), it.text?.toString(), it.contentDescription?.toString(), it.screenBounds())
-            }
+            children = nodes
         )
     }
 
-    private fun visibleById(id: String): List<AccessibilityNodeInfo> =
-        launcherRoot?.findAccessibilityNodeInfosByViewId("$launcherPackage:id/$id").orEmpty()
+    private fun AccessibilityNodeInfo.toCard(children: List<RecentsNode> = emptyList()) =
+        RecentsNode(entryName(), text?.toString(), contentDescription?.toString(), screenBounds(), children)
+
+    private fun cardsAroundPreviews(target: LauncherWindow, now: Long, withGroups: Boolean): List<RecentsNode> {
+        val found = target.onScreenById(RecentsCards.QUICKSTEP_PREVIEW_ID).toMutableList()
+        if (found.isEmpty() || !isOpen(target, found)) return emptyList()
+        // Whose pictures they are takes more round trips into a launcher that is busy with its
+        // animation. Cover them all until that is known.
+        if (!shown && !following && hidden.isNotEmpty()) {
+            shown = true
+            publish(Covers(found.map { it.screenBounds() }, null))
+        }
+        if (withGroups && target.ids.hasSecondPreview &&
+            (groupsOnScreen || now - groupsCheckedAt >= GROUPS_CHECK_MS)
+        ) {
+            val second = target.onScreenById(RecentsCards.QUICKSTEP_SECOND_PREVIEW_ID)
+            groupsCheckedAt = now
+            groupsOnScreen = second.isNotEmpty()
+            found += second
+        }
+        // The two halves of a split-screen pair share a card.
+        return found.map { it.parentOnly() to it }.groupBy({ it.first }, { it.second }).flatMap { (card, pictures) ->
+            val children = pictures.map { it.toCard() }
+            // The parent comes from a cache, so its position can be old; the pictures' is not.
+            if (card != null) {
+                listOf(
+                    RecentsNode(
+                        RecentsCards.QUICKSTEP_CARD_IDS.first(), card.text?.toString(),
+                        card.contentDescription?.toString(), RecentsCards.unionOf(children.map { it.bounds }), children
+                    )
+                )
+            } else {
+                // Nobody to ask whose picture it is: treated like a card without a name.
+                children.map { RecentsNode(RecentsCards.QUICKSTEP_CARD_IDS.first(), null, null, it.bounds, listOf(it)) }
+            }
+        }
+    }
+
+    private fun LauncherWindow.visibleById(id: String): List<AccessibilityNodeInfo> =
+        root.findAccessibilityNodeInfosByViewId("${ids.namespace}:id/$id").orEmpty()
             .filter { it.isVisibleToUser }
 
-    private fun findPanel(): AccessibilityNodeInfo? =
-        visibleById(RecentsCards.QUICKSTEP_PANEL_ID).firstOrNull() ?: launcherRoot?.let(::findPanelByWalking)
+    /**
+     * Views in place on the screen, visible or not. While Recents opens from an app, that app's own
+     * window stands in for its card, and the launcher keeps the card itself invisible until later.
+     */
+    private fun LauncherWindow.onScreenById(id: String): List<AccessibilityNodeInfo> {
+        val screen = screenRect()
+        return root.findAccessibilityNodeInfosByViewId("${ids.namespace}:id/$id").orEmpty()
+            .filter { RecentsCards.isOnScreen(it.screenBounds(), screen) }
+    }
+
+    /** Whether [cards] are really shown, and not just left over in a launcher that hides its Recents. */
+    private fun isOpen(target: LauncherWindow, cards: List<AccessibilityNodeInfo>): Boolean =
+        cards.any { it.isVisibleToUser } || target.visibleById(RecentsCards.QUICKSTEP_PANEL_ID).isNotEmpty()
+
+    private fun onScreenById(id: String): List<AccessibilityNodeInfo> = window?.onScreenById(id).orEmpty()
+
+    private fun visibleById(id: String): List<AccessibilityNodeInfo> = window?.visibleById(id).orEmpty()
 
     /** Launchers with their own Recents screen: look for a visible view that is named after it. */
     private fun findPanelByWalking(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -288,14 +463,22 @@ internal class RecentsGuard(
         val startedAt = SystemClock.uptimeMillis()
         val searched = panel
         val tree = when {
-            searched == null -> quickstepCards(startedAt, withGroups = true)
+            searched == null -> window?.let { cardsIn(it, startedAt, withGroups = true) }
             searched.refresh() && searched.isVisibleToUser -> snapshotOf(searched)
             else -> null
         }
+            // Recents may have moved to another window, which happens while it opens.
+            ?: searchWindows(startedAt, deep = true)
         if (tree == null) {
             // A launcher busy with a layout can come back empty once or twice while Recents is open.
             val closed = ++misses >= MAX_MISSES && startedAt - lastSeenAt >= CLOSED_AFTER_MS
-            if (closed) stop() else handler?.postDelayed(tick, FRAME_MS)
+            if (closed) {
+                stop()
+                // Or the cards are only invisible for a part of the animation.
+                startWatch()
+            } else {
+                handler?.postDelayed(tick, FRAME_MS)
+            }
             return
         }
         misses = 0
@@ -314,7 +497,7 @@ internal class RecentsGuard(
         }
         val pairs = secondPreviews(startedAt)
         if (cards.isNotEmpty() || pairs.isNotEmpty()) {
-            val previews = visibleById(RecentsCards.QUICKSTEP_PREVIEW_ID).map { it.screenBounds() }
+            val previews = onScreenById(RecentsCards.QUICKSTEP_PREVIEW_ID).map { it.screenBounds() }
             cards = RecentsCards.find(tree, screen, hidden, previews, pairs)
         }
         val density = service.resources.displayMetrics.density
@@ -332,6 +515,7 @@ internal class RecentsGuard(
         }
         if (byPackage != lastBounds) lastMovedAt = startedAt
         lastBounds = byPackage
+        coveredPackages = byPackage.keys
 
         // The launcher's buttons act on the card in the middle of the screen.
         val centred = cards.any { it.bounds.contains(screen.width / 2, screen.height / 2) }
@@ -361,6 +545,7 @@ internal class RecentsGuard(
         panel = null
         misses = 0
         lastBounds = emptyMap()
+        coveredPackages = emptySet()
         groupsOnScreen = false
         groupsCheckedAt = 0L
         actions = null
@@ -420,13 +605,20 @@ internal class RecentsGuard(
 
     /** Split-screen pairs are rare, so their absence is only re-checked now and then. */
     private fun secondPreviews(now: Long): List<CardRect> {
-        if (hidden.isEmpty() || panel != null || !launcherIds.hasSecondPreview) return emptyList()
+        if (hidden.isEmpty() || panel != null || window?.ids?.hasSecondPreview != true) return emptyList()
         if (!groupsOnScreen && now - groupsCheckedAt < GROUPS_CHECK_MS) return emptyList()
         groupsCheckedAt = now
-        val found = visibleById(RecentsCards.QUICKSTEP_SECOND_PREVIEW_ID).map { it.screenBounds() }
+        val found = onScreenById(RecentsCards.QUICKSTEP_SECOND_PREVIEW_ID).map { it.screenBounds() }
         groupsOnScreen = found.isNotEmpty()
         return found
     }
+
+    // By default Android fetches dozens of other views along with the one asked for.
+    private fun AccessibilityWindowInfo.rootOnly(): AccessibilityNodeInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) getRoot(0) else root
+
+    private fun AccessibilityNodeInfo.parentOnly(): AccessibilityNodeInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) getParent(0) else parent
 
     private fun AccessibilityNodeInfo.entryName(): String? = viewIdResourceName?.substringAfterLast('/')
 
@@ -487,7 +679,10 @@ internal class RecentsGuard(
         const val TAG = "RecentsGuard"
         const val PROBE_INTERVAL_MS = 40L
         const val LATE_PROBE_MS = 120L
-        const val ROOT_CACHE_MS = 2_000L
+        const val WINDOW_CACHE_MS = 2_000L
+
+        /** Pauses between the looks of [watch]: closer together while the animation runs. */
+        val WATCH_DELAYS_MS = longArrayOf(40L, 80L, 120L, 200L, 300L, 400L, 600L)
         const val FRAME_MS = 16L
         const val IDLE_FRAME_MS = 32L
         const val MIN_GAP_MS = 2L
@@ -499,6 +694,7 @@ internal class RecentsGuard(
         const val MAX_MISSES = 2
         const val CLOSED_AFTER_MS = 100L
         const val MAX_NODES = 120
+        const val NAMESPACE_NODES = 30
         const val MAX_DEPTH = 8
         const val FIRST_PADDING_DP = 24f
         const val MAX_PADDING_DP = 120f

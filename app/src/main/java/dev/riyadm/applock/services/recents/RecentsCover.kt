@@ -179,8 +179,8 @@ internal class RecentsCover(private val service: AccessibilityService) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
 
-        /** Smaller than any launcher's card corners, so no edge of the preview shows around it. */
-        const val CORNER_DP = 8f
+        /** Cards can have square corners, so next to nothing may show around these. */
+        const val CORNER_DP = 2f
         const val ICON_DP = 48f
         const val DARK_FILL = 0xFF1D1B20.toInt()
         const val DARK_ICON = 0xFF938F99.toInt()

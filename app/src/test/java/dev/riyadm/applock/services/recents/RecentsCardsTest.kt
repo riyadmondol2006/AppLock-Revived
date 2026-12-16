@@ -112,6 +112,62 @@ class RecentsCardsTest {
         assertThat(RecentsCards.find(panel, landscape, labels)).containsExactly(HiddenCard(contacts, peeking))
     }
 
+    /** Android 13 (stock and Motorola): cards have no id; they are built around their pictures. */
+    private fun cardAroundPicture(name: String?, vararg pictures: RecentsNode) = node(
+        id = RecentsCards.QUICKSTEP_CARD_IDS.first(), description = name,
+        bounds = RecentsCards.unionOf(pictures.map { it.bounds }), children = pictures.toList()
+    )
+
+    @Test
+    fun android13_coversThePictureOfTheLockedApp() {
+        val mine = CardRect(182, 390, 898, 1941)
+        val panel = node(
+            id = "overview_panel",
+            children = listOf(
+                cardAroundPicture("Contacts", node(id = "snapshot", bounds = mine)),
+                cardAroundPicture("Settings", node(id = "snapshot", bounds = CardRect(0, 390, 138, 1941)))
+            )
+        )
+        assertThat(RecentsCards.find(panel, screen, labels)).containsExactly(HiddenCard(contacts, mine))
+    }
+
+    @Test
+    fun android13_aPictureNobodyClaimsIsCovered() {
+        val picture = CardRect(182, 390, 898, 1941)
+        val panel = node(
+            id = "overview_panel",
+            children = listOf(cardAroundPicture(null, node(id = "snapshot", bounds = picture)))
+        )
+        assertThat(RecentsCards.find(panel, screen, labels))
+            .containsExactly(HiddenCard(RecentsCards.UNKNOWN_OWNER, picture))
+    }
+
+    @Test
+    fun android13_bothHalvesOfAPairAreCovered() {
+        val top = CardRect(182, 390, 898, 1150)
+        val bottom = CardRect(182, 1170, 898, 1941)
+        val panel = node(
+            id = "overview_panel",
+            children = listOf(
+                cardAroundPicture(
+                    "Settings", node(id = "snapshot", bounds = top), node(id = "bottomright_snapshot", bounds = bottom)
+                )
+            )
+        )
+        val found = RecentsCards.find(panel, screen, labels, secondPreviews = listOf(bottom))
+        assertThat(found.map { it.bounds }).containsExactly(top, bottom)
+    }
+
+    @Test
+    fun cardsBesideTheScreenDontCount() {
+        assertThat(RecentsCards.isOnScreen(CardRect(182, 390, 898, 1941), screen)).isTrue()
+        assertThat(RecentsCards.isOnScreen(CardRect(0, 390, 138, 1941), screen)).isTrue()
+        // What launchers report for a card that is scrolled out on the left, and for an empty one.
+        assertThat(RecentsCards.isOnScreen(CardRect(0, 390, -622, 1941), screen)).isFalse()
+        assertThat(RecentsCards.isOnScreen(CardRect(1080, 390, 1800, 1941), screen)).isFalse()
+        assertThat(RecentsCards.isOnScreen(CardRect(0, 0, 0, 0), screen)).isFalse()
+    }
+
     @Test
     fun titleInsideACard_coversTheCardAroundIt() {
         val card = CardRect(100, 400, 900, 2000)

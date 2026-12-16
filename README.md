@@ -102,6 +102,18 @@ English, العربية, বাংলা, Deutsch, Español, Français, हि�
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
 
+## What's new in 3.3.2
+
+- **Locked apps stay hidden in Recents on Android 13 and with other home apps:** their content could still be read on
+  the Recent apps screen on phones whose launcher doesn't name its cards, such as Motorola phones with Android 13, or
+  when another home app was installed (#11). This needs the accessibility service, as before.
+- **Nothing shows on the way out:** when you leave a locked app without unlocking it, its lock screen now stays until
+  the app is really gone, or until its preview in Recents is covered.
+- **Lock could be missing after a swipe:** with the Accessibility method, a swipe up from the lock screen that ended
+  back in the app could leave it open without a lock.
+- **Lock left on the home screen:** pressing Home while the fingerprint prompt was showing could leave the lock screen
+  standing there.
+
 ## What's new in 3.3.1
 
 - **Can't be switched off from quick settings any more:** Android 13 and newer list running apps under "Active apps"

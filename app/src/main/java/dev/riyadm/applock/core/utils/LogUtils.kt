@@ -26,18 +26,19 @@ object LogUtils {
     private const val OLDEST_ENTRY_SCAN_LINES = 64
     private lateinit var context: Context
     @Volatile
-    private var loggingEnabled = false
+    var isLoggingEnabled = false
+        private set
 
     fun initialize(application: Context) {
         context = application
     }
 
     fun setLoggingEnabled(enabled: Boolean) {
-        loggingEnabled = enabled
+        isLoggingEnabled = enabled
     }
 
     fun d(tag: String, message: String) {
-        if (!loggingEnabled) return
+        if (!isLoggingEnabled) return
 
         val line = "${Instant.now()} D $tag: $message\n"
         Log.d(tag, message)
@@ -45,7 +46,7 @@ object LogUtils {
     }
 
     fun e(tag: String, message: String, e: Throwable? = null) {
-        if (!loggingEnabled) return
+        if (!isLoggingEnabled) return
 
         val line = "${Instant.now()} E $tag: $message\n${Log.getStackTraceString(e)}\n"
         Log.e(tag, message)

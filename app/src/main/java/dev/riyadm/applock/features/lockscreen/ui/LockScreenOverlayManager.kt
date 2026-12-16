@@ -397,14 +397,31 @@ class LockScreenOverlayManager(private val context: Context) :
     }
 
     /**
-     * Lets a key event the service injects (Back, to cancel a dialog after "Close") reach the
-     * window below, while the overlay keeps covering it until it is removed.
+     * Gives input focus to the window below, while the overlay keeps covering it until it is
+     * removed: so that a key event the service injects (Back, to cancel a dialog after "Close")
+     * gets there, or to see which window is becoming the active one.
      */
     fun releaseFocus() {
         val root = rootView ?: return
         val params = layoutParams ?: return
+        if (params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         updateLayout(root, params)
+    }
+
+    /**
+     * Undoes [releaseFocus] when the overlay stays after all. If the app was left and then
+     * [reopened], leaving has cancelled the fingerprint prompt, so ask again.
+     */
+    fun regainFocus(reopened: Boolean) {
+        val root = rootView ?: return
+        val params = layoutParams ?: return
+        if (reopened) maybeAutoPromptBiometric()
+        // Behind a fingerprint prompt it gets the focus back when the prompt ends.
+        if (hiddenForBiometric) return
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        updateLayout(root, params)
+        root.requestFocus()
     }
 
     fun removeOverlay() {
