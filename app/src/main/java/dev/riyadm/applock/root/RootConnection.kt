@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import dev.riyadm.applock.core.utils.LogUtils
+import dev.riyadm.applock.services.keepalive.ProcessHosts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -150,12 +151,23 @@ internal object RootConnection {
     fun act(action: RootProtocol.Action, packageName: String): Boolean? =
         connected()?.act(action, Process.myUid() / PER_USER_RANGE, packageName)
 
+    /**
+     * Has the helper keep this process alive, so no foreground service is needed for that. Lasts
+     * as long as the connection. Blocks.
+     */
+    fun keepProcessAlive(packageName: String) {
+        val current = connected() ?: return
+        if (!current.keepAlive(Process.myUid() / PER_USER_RANGE, packageName)) return
+        synchronized(lock) { if (session === current) ProcessHosts.set(ProcessHosts.Host.ROOT, true) }
+    }
+
     private fun connected(): RootSession? = synchronized(lock) { session.takeIf { isConnected } }
 
     private fun finish(ended: RootSession, newState: State) {
         synchronized(lock) {
             if (session !== ended) return
             session = null
+            ProcessHosts.set(ProcessHosts.Host.ROOT, false)
             timeout?.let(mainHandler::removeCallbacks)
             timeout = null
             when (newState) {

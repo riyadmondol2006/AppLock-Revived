@@ -11,7 +11,7 @@ class RootProtocolTest {
 
     @Test
     fun commandsSurviveTheTrip() {
-        val commands = listOf(Command.ReadTasks, Command.Watch(true), Command.Watch(false)) +
+        val commands = listOf(Command.ReadTasks, Command.Watch(true), Command.Watch(false), Command.KeepAlive(8, 10, "com.example")) +
                 Action.entries.map { Command.Act(7, it, 10, "com.example.app_1") }
         for (command in commands) {
             assertThat(RootProtocol.parseCommand(RootProtocol.encode(command))).isEqualTo(command)
@@ -50,7 +50,7 @@ class RootProtocolTest {
             "", "applock:", "applock: ", "tasks", "WARNING: linker: something", "applock:unknown",
             "applock:watch", "applock:act 1 force-stop 0", "applock:act x force-stop 0 com.a",
             "applock:act 1 reboot 0 com.a", "applock:act 1 force-stop -1 com.a",
-            "applock:act 1 force-stop 0 com.a com.b", "applock:act 1 force-stop 0 com.a;reboot",
+            "applock:act 1 force-stop 0 com.a com.b", "applock:keep-alive 1", "applock:keep-alive 1 com.a", "applock:keep-alive 1 -1 com.a", "applock:keep-alive 1 0 com.a;b", "applock:act 1 force-stop 0 com.a;reboot",
         )
         for (line in noise) assertThat(RootProtocol.parseCommand(line)).isNull()
 

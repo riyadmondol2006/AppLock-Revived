@@ -113,11 +113,19 @@ internal class RootSession(
     /** Waits for the helper to do [action]; null when it couldn't. Not on the main thread. */
     fun act(action: Action, userId: Int, packageName: String): Boolean? {
         if (!RootProtocol.isValidPackage(packageName)) return null
+        return ask { id -> Command.Act(id, action, userId, packageName) }
+    }
+
+    /** Waits until the system keeps [packageName]'s process running. Not on the main thread. */
+    fun keepAlive(userId: Int, packageName: String): Boolean =
+        ask { id -> Command.KeepAlive(id, userId, packageName) } == true
+
+    private fun ask(command: (id: Int) -> Command): Boolean? {
         val id = nextId.incrementAndGet()
         val result = CompletableFuture<Boolean?>()
         pending[id] = result
         return try {
-            if (send(Command.Act(id, action, userId, packageName))) {
+            if (send(command(id))) {
                 result.get(ACTION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             } else {
                 null

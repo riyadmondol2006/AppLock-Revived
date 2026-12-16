@@ -30,6 +30,7 @@ import dev.riyadm.applock.core.utils.hasUsagePermission
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.features.lockscreen.ui.PasswordOverlayActivity
+import dev.riyadm.applock.services.keepalive.ServiceKeeper
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 
 /**
@@ -51,6 +52,12 @@ class UsageLockService : Service() {
 
         private const val POLL_INTERVAL_MS = 250L
         private const val QUERY_WINDOW_MS = 3_000L
+
+        /**
+         * How far the first query after a (re)start looks back. The app in front may have been
+         * opened while the service wasn't running, and it sends no new event while it stays there.
+         */
+        private const val FIRST_QUERY_WINDOW_MS = 10 * 60_000L
     }
 
     private val appLockRepository: AppLockRepository by lazy { applicationContext.appLockRepository() }
@@ -58,6 +65,7 @@ class UsageLockService : Service() {
     private val usageStatsManager: UsageStatsManager by lazy { getSystemService()!! }
     private val powerManager: PowerManager? by lazy { getSystemService() }
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val keeper: ServiceKeeper by lazy { ServiceKeeper(this, NOTIFICATION_ID, ::createNotification) }
 
     private var pollThread: HandlerThread? = null
 
@@ -71,6 +79,7 @@ class UsageLockService : Service() {
     // Poll thread only.
     private var previousForegroundPackage = ""
     private val usageEvent = UsageEvents.Event()
+    private var firstQuery = true
 
     /**
      * Poll thread only: the locked entry each host app's last resumed activity stands for (Gemini
@@ -172,7 +181,7 @@ class UsageLockService : Service() {
 
     private fun stopSelfCompletely() {
         isServiceRunning = false
-        ServiceForeground.stop(this)
+        keeper.stop()
         stopSelf()
     }
 
@@ -203,7 +212,7 @@ class UsageLockService : Service() {
         TrustedNetworkMonitor.unregister(this)
 
         AppLockManager.isLockScreenShown.set(false)
-        ServiceForeground.stop(this)
+        keeper.stop()
         ProtectionWatchdog.requestCheck()
         super.onDestroy()
     }
@@ -328,7 +337,9 @@ class UsageLockService : Service() {
     /** Returns the foreground package, or null if there is nothing new to act on. */
     private fun getCurrentForegroundPackage(): String? {
         val time = System.currentTimeMillis()
-        val events = usageStatsManager.queryEvents(time - QUERY_WINDOW_MS, time)
+        val window = if (firstQuery) FIRST_QUERY_WINDOW_MS else QUERY_WINDOW_MS
+        val events = usageStatsManager.queryEvents(time - window, time)
+        firstQuery = false
         val event = usageEvent
         var recentPackage: String? = null
         var recentTime = 0L
@@ -422,7 +433,7 @@ class UsageLockService : Service() {
 
     private fun startForegroundService(): Boolean {
         ServiceForeground.ensureChannel(this, CHANNEL_ID, getString(R.string.service_channel_name_usage))
-        return ServiceForeground.start(this, NOTIFICATION_ID, createNotification())
+        return keeper.start()
     }
 
     private fun createNotification(): Notification {
@@ -433,7 +444,8 @@ class UsageLockService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            // Often there for a second only, until the service is kept alive in another way.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .build()
     }
 }

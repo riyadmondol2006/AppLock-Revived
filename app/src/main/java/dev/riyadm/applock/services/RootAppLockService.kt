@@ -1,16 +1,15 @@
 package dev.riyadm.applock.services
 
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
@@ -20,10 +19,13 @@ import dev.riyadm.applock.data.repository.AppLockRepository.Companion.shouldStar
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.root.RootConnection
 import dev.riyadm.applock.root.RootRetry
+import dev.riyadm.applock.services.keepalive.KeepAlivePolicy
+import dev.riyadm.applock.services.keepalive.ServiceKeeper
 import dev.riyadm.applock.services.tasks.TaskLocker
 import dev.riyadm.applock.services.tasks.TaskMonitor
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -41,6 +43,9 @@ class RootAppLockService : Service() {
         TaskLocker(this, appLockRepository, config) { taskMonitor?.checkIn(it) }
     }
     private var taskMonitor: TaskMonitor? = null
+    private val keeper: ServiceKeeper by lazy {
+        ServiceKeeper(this, NOTIFICATION_ID) { createNotification(waitingForRoot) }
+    }
 
     private val scope: CoroutineScope = MainScope()
     private var stateJob: Job? = null
@@ -114,6 +119,9 @@ class RootAppLockService : Service() {
                 // Only a helper that keeps dying is retried more and more slowly.
                 if (lastFailure != RootConnection.State.LOST) attempts = 0
                 startMonitoring()
+                if (KeepAlivePolicy.canAvoidForeground(Build.VERSION.SDK_INT)) {
+                    scope.launch(Dispatchers.IO) { RootConnection.keepProcessAlive(packageName) }
+                }
             }
 
             RootConnection.State.IDLE, RootConnection.State.CONNECTING -> {
@@ -179,10 +187,7 @@ class RootAppLockService : Service() {
     private fun setWaiting(waiting: Boolean) {
         if (waitingForRoot == waiting) return
         waitingForRoot = waiting
-        try {
-            getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, createNotification(waiting))
-        } catch (_: Exception) {
-        }
+        keeper.updateNotification()
     }
 
     private fun release() {
@@ -199,7 +204,7 @@ class RootAppLockService : Service() {
 
     private fun stopSelfCompletely() {
         release()
-        ServiceForeground.stop(this)
+        keeper.stop()
         stopSelf()
     }
 
@@ -211,7 +216,7 @@ class RootAppLockService : Service() {
         NewAppAutoLocker.unregister(this, this)
         TrustedNetworkMonitor.unregister(this)
         scope.cancel()
-        ServiceForeground.stop(this)
+        keeper.stop()
         super.onDestroy()
     }
 
@@ -220,7 +225,7 @@ class RootAppLockService : Service() {
     private fun startForegroundService(waiting: Boolean): Boolean {
         ServiceForeground.ensureChannel(this, CHANNEL_ID, getString(R.string.service_channel_name_root))
         waitingForRoot = waiting
-        return ServiceForeground.start(this, NOTIFICATION_ID, createNotification(waiting))
+        return keeper.start()
     }
 
     private fun createNotification(waiting: Boolean): Notification {
@@ -236,7 +241,8 @@ class RootAppLockService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            // Often there for a second only, until the service is kept alive in another way.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .build()
     }
 }

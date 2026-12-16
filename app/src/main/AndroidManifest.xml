@@ -160,6 +160,11 @@
                 android:value="accessibility" />
         </service>
 
+        <!-- Starts the lock service again after the app was stopped or killed (see ReviveAlarm) -->
+        <receiver
+            android:name=".services.keepalive.ReviveReceiver"
+            android:exported="false" />
+
         <!-- Hides notifications of locked apps; only bound once the user grants notification access -->
         <service
             android:name=".features.notifications.LockedAppNotificationListener"
@@ -279,6 +284,13 @@
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Empty; held open by the root helper or Shizuku to keep the app running -->
+        <provider
+            android:name=".services.keepalive.KeepAliveProvider"
+            android:authorities="${applicationId}.keepalive"
+            android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
     </application>

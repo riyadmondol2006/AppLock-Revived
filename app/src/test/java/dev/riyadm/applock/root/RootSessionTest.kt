@@ -112,6 +112,21 @@ class RootSessionTest {
     }
 
     @Test
+    fun keepsTheProcessAliveOnlyWhenTheHelperSaysSo() {
+        val running = startScript(
+            "echo applock:granted; echo applock:ready 0; " +
+                    "while read cmd id user pkg; do " +
+                    "case \$pkg in com.good) echo \"applock:result \$id true\";; " +
+                    "*) echo \"applock:result \$id failed\";; esac; done"
+        )
+        awaitReady()
+        assertThat(running.keepAlive(0, "com.good")).isTrue()
+        assertThat(running.keepAlive(0, "com.bad")).isFalse()
+        running.close()
+        assertThat(running.keepAlive(0, "com.good")).isFalse()
+    }
+
+    @Test
     fun closingEndsTheHelper() {
         // Like the real helper, this one only goes away when its input closes.
         val running = startScript("trap '' TERM; echo applock:granted; echo applock:ready 0; cat > /dev/null; echo bye >&2")

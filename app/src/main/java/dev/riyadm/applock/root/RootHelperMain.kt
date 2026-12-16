@@ -5,11 +5,13 @@ import android.app.IActivityManager
 import android.app.TaskStackListener
 import android.content.ComponentName
 import android.content.pm.IPackageManager
+import android.os.Binder
 import android.os.IBinder
 import android.os.Process
 import dev.riyadm.applock.root.RootProtocol.Action
 import dev.riyadm.applock.root.RootProtocol.Command
 import dev.riyadm.applock.root.RootProtocol.Message
+import dev.riyadm.applock.services.keepalive.KeepAliveProvider
 import dev.riyadm.applock.services.tasks.VisibleTaskReader
 import java.io.FileDescriptor
 import java.io.FileOutputStream
@@ -63,6 +65,8 @@ private class RootHelper(private val out: OutputStream) {
     private var settling: ScheduledFuture<*>? = null
     private val changePending = AtomicBoolean()
 
+    private val token = Binder()
+
     fun run(input: InputStream) {
         // Fails here, before it claims to be ready, if this Android version can't be read.
         tasks.read()
@@ -73,6 +77,7 @@ private class RootHelper(private val out: OutputStream) {
                 Command.ReadTasks -> taskThread.execute { report(onlyIfChanged = false) }
                 is Command.Watch -> taskThread.execute { watch(command.enabled) }
                 is Command.Act -> actions.execute { send(Message.Result(command.id, perform(command))) }
+                is Command.KeepAlive -> actions.execute { send(Message.Result(command.id, keepAlive(command))) }
                 null -> Unit
             }
         }
@@ -133,6 +138,14 @@ private class RootHelper(private val out: OutputStream) {
             Action.ALLOW_UNINSTALL -> setUninstallBlocked(name, user, false)
             Action.IS_UNINSTALL_BLOCKED -> packageManager.getBlockUninstallForUser(name, user)
         }
+    } catch (e: Throwable) {
+        e.printStackTrace()
+        null
+    }
+
+    /** The system drops this when [token] dies, that is with this process. */
+    private fun keepAlive(command: Command.KeepAlive): Boolean? = try {
+        KeepAliveProvider.hold(activityManager, command.packageName, command.userId, token)
     } catch (e: Throwable) {
         e.printStackTrace()
         null

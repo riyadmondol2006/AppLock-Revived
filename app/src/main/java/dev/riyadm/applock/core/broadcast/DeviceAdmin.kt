@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.content.edit
 import dev.riyadm.applock.R
 import dev.riyadm.applock.features.admin.DeviceAdminController
+import dev.riyadm.applock.services.keepalive.ProcessHosts
 
 class DeviceAdmin : DeviceAdminReceiver() {
     companion object {
@@ -17,6 +18,7 @@ class DeviceAdmin : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
+        ProcessHosts.notifyChanged()
         // Only the anti-uninstall switch turns protection on. An admin granted on its own from
         // the system settings stays a plain admin the user can remove from App Lock or Settings.
         if (DeviceAdminController.consumeEnableRequest(context)) {
@@ -51,6 +53,7 @@ class DeviceAdmin : DeviceAdminReceiver() {
         super.onDisabled(context, intent)
         settingsPrefs(context).edit(commit = true) { putBoolean(KEY_ANTI_UNINSTALL, false) }
         DeviceAdminController.endDisableGrace()
+        ProcessHosts.notifyChanged()
     }
 
     private fun settingsPrefs(context: Context) =

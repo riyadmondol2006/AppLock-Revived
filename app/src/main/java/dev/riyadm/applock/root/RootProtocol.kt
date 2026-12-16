@@ -33,6 +33,9 @@ internal object RootProtocol {
         data class Watch(val enabled: Boolean) : Command
 
         data class Act(val id: Int, val action: Action, val userId: Int, val packageName: String) : Command
+
+        /** Have the system keep the app's process running for as long as the helper runs. */
+        data class KeepAlive(val id: Int, val userId: Int, val packageName: String) : Command
     }
 
     /** Helper to app. */
@@ -45,7 +48,7 @@ internal object RootProtocol {
         /** Flattened names of the top activity of every visible task, the focused one first. */
         data class Tasks(val activities: List<String>) : Message
 
-        /** Answer to [Command.Act]: the result, or null when it failed. */
+        /** Answer to [Command.Act] and [Command.KeepAlive]: the result, or null when it failed. */
         data class Result(val id: Int, val value: Boolean?) : Message
     }
 
@@ -55,6 +58,11 @@ internal object RootProtocol {
         is Command.Act -> {
             require(isValidPackage(command.packageName)) { "Not a package name" }
             "act ${command.id} ${command.action.word} ${command.userId} ${command.packageName}"
+        }
+
+        is Command.KeepAlive -> {
+            require(isValidPackage(command.packageName)) { "Not a package name" }
+            "keep-alive ${command.id} ${command.userId} ${command.packageName}"
         }
     }
 
@@ -82,6 +90,14 @@ internal object RootProtocol {
                 val userId = words[3].toIntOrNull()?.takeIf { it >= 0 } ?: return null
                 val packageName = words[4].takeIf(::isValidPackage) ?: return null
                 Command.Act(id, action, userId, packageName)
+            }
+
+            "keep-alive" -> {
+                if (words.size != 4) return null
+                val id = words[1].toIntOrNull() ?: return null
+                val userId = words[2].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+                val packageName = words[3].takeIf(::isValidPackage) ?: return null
+                Command.KeepAlive(id, userId, packageName)
             }
 
             else -> null

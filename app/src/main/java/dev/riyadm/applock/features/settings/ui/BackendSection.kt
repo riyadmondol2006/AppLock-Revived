@@ -169,6 +169,7 @@ fun BackendSection(
             }
         }
         AutoFallbackGroup()
+        ActiveAppsSection(selected)
     }
 }
 

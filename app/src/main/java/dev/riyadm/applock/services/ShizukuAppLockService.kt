@@ -1,16 +1,18 @@
 package dev.riyadm.applock.services
 
+import android.app.IActivityManager
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Binder
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
@@ -18,6 +20,10 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository.Companion.shouldStartService
 import dev.riyadm.applock.data.repository.BackendImplementation
+import dev.riyadm.applock.services.keepalive.KeepAlivePolicy
+import dev.riyadm.applock.services.keepalive.KeepAliveProvider
+import dev.riyadm.applock.services.keepalive.ProcessHosts
+import dev.riyadm.applock.services.keepalive.ServiceKeeper
 import dev.riyadm.applock.services.tasks.TaskLocker
 import dev.riyadm.applock.services.tasks.TaskMonitor
 import dev.riyadm.applock.services.tasks.VisibleTaskReader
@@ -38,6 +44,9 @@ class ShizukuAppLockService : Service() {
         TaskLocker(this, appLockRepository, config) { taskMonitor?.checkIn(it) }
     }
     private var taskMonitor: TaskMonitor? = null
+    private val keeper: ServiceKeeper by lazy {
+        ServiceKeeper(this, NOTIFICATION_ID) { createNotification(waitingForShizuku) }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var listenersRegistered = false
@@ -48,6 +57,10 @@ class ShizukuAppLockService : Service() {
         private const val NOTIFICATION_ID = 112
         private const val CHANNEL_ID = "ShizukuAppLockServiceChannel"
         private const val POLL_INTERVAL_MS = 500L
+        private const val PER_USER_RANGE = 100_000
+
+        /** Held by the system; dies with the process. */
+        private val processToken = Binder()
 
         @Volatile
         var isServiceRunning = false
@@ -128,6 +141,7 @@ class ShizukuAppLockService : Service() {
         val monitor = createTaskMonitor()
         if (monitor.start()) {
             taskMonitor = monitor
+            setKeptAlive(true)
             isMonitoring = true
             setWaiting(false)
             ProtectionWatchdog.requestCheck()
@@ -150,22 +164,20 @@ class ShizukuAppLockService : Service() {
     private fun setWaiting(waiting: Boolean) {
         if (waitingForShizuku == waiting) return
         waitingForShizuku = waiting
-        try {
-            getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, createNotification(waiting))
-        } catch (_: Exception) {
-        }
+        keeper.updateNotification()
     }
 
     private fun stopSelfCompletely() {
         isServiceRunning = false
         stopMonitoring()
-        ServiceForeground.stop(this)
+        keeper.stop()
         stopSelf()
     }
 
     override fun onDestroy() {
         LogUtils.d(TAG, "ShizukuAppLockService destroyed.")
         stopMonitoring()
+        setKeptAlive(false)
         if (listenersRegistered) {
             Shizuku.removeBinderReceivedListener(binderReceivedListener)
             Shizuku.removeBinderDeadListener(binderDeadListener)
@@ -175,7 +187,7 @@ class ShizukuAppLockService : Service() {
         TrustedNetworkMonitor.unregister(this)
         mainHandler.removeCallbacksAndMessages(null)
         isServiceRunning = false
-        ServiceForeground.stop(this)
+        keeper.stop()
         super.onDestroy()
     }
 
@@ -188,7 +200,7 @@ class ShizukuAppLockService : Service() {
     private fun startForegroundService(waiting: Boolean): Boolean {
         ServiceForeground.ensureChannel(this, CHANNEL_ID, getString(R.string.service_channel_name_shizuku))
         waitingForShizuku = waiting
-        return ServiceForeground.start(this, NOTIFICATION_ID, createNotification(waiting))
+        return keeper.start()
     }
 
     private fun createNotification(waiting: Boolean): Notification {
@@ -204,8 +216,32 @@ class ShizukuAppLockService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            // Often there for a second only, until the service is kept alive in another way.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .build()
+    }
+
+    /**
+     * Has the system keep this process running, so no foreground service is needed for that, or
+     * ends it. Lasts until the process ends, even if Shizuku stops.
+     */
+    private fun setKeptAlive(keep: Boolean) {
+        if (!KeepAlivePolicy.canAvoidForeground(Build.VERSION.SDK_INT)) return
+        if (ProcessHosts.Host.SHIZUKU in ProcessHosts.active == keep) return
+        try {
+            val activityManager = IActivityManager.Stub.asInterface(
+                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity"))
+            )
+            val userId = Process.myUid() / PER_USER_RANGE
+            if (keep) {
+                if (!KeepAliveProvider.hold(activityManager, packageName, userId, processToken)) return
+            } else {
+                KeepAliveProvider.release(activityManager, packageName, userId, processToken)
+            }
+            ProcessHosts.set(ProcessHosts.Host.SHIZUKU, keep)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Shizuku couldn't change how the process is kept alive", e)
+        }
     }
 
     private fun createTaskMonitor(): TaskMonitor {

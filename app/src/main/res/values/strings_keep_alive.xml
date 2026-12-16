@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- "Active apps" is the list in Android's quick settings (Android 13+) with a Stop button for each app -->
+    <string name="active_apps_title">Active apps in quick settings</string>
+    <string name="active_apps_switch_title">Stay off the list</string>
+    <string name="active_apps_switch_desc">Android lists App Lock Revived there with a Stop button. With notification access it can keep running without being listed</string>
+    <string name="active_apps_switch_desc_on">App Lock Revived keeps running without being listed, so it can\'t be stopped there</string>
+    <string name="active_apps_switch_desc_accessibility">Not listed right now, because the accessibility service is on</string>
+    <string name="active_apps_footer">If App Lock Revived is stopped anyway, it starts again within seconds. Anti-uninstall also removes the Stop button. Root, Shizuku and the accessibility service don\'t need this.</string>
+    <string name="active_apps_battery_hint">Needs battery optimization to be off for App Lock Revived.</string>
+
+    <string name="active_apps_dialog_title">Stay off the list</string>
+    <string name="active_apps_dialog_text">Android keeps an app with notification access running by itself. App Lock Revived then doesn\'t need to be listed under Active apps.</string>
+    <string name="active_apps_dialog_privacy">For this, notifications are ignored: nothing is read or stored. Notification access can be taken back in the system settings at any time.</string>
+</resources>

@@ -73,6 +73,7 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 - Scrambled PIN keypad and invisible pattern options against shoulder-surfing
 - Offline recovery code if you forget your PIN, pattern or password
 - Protection watchdog: falls back to another detection method and warns you when protection stops
+- Starts again by itself within seconds if it is stopped, and stays off Android's "Active apps" list where possible
 - Screenshots and screen recording blocked on lock screens (`FLAG_SECURE`)
 - Previews of locked apps covered on the Recent apps screen
 - Credentials hashed with PBKDF2-HMAC-SHA256, with automatic upgrade of older formats and unit tests for every
@@ -100,6 +101,18 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.3.1
+
+- **Can't be switched off from quick settings any more:** Android 13 and newer list running apps under "Active apps"
+  with a Stop button, and stopping App Lock there left every app open.
+  - With **Root** or **Shizuku** it is no longer listed and needs no permanent notification. Android now ranks it even
+    higher than before, so it is less likely to be closed.
+  - With **Usage stats**, turn on **Settings → Backend & advanced → Stay off the list** (uses notification access), or
+    keep the accessibility service on. Anti-uninstall also removes the Stop button.
+- **Comes back by itself:** if App Lock is stopped or closed anyway, it starts again within about 5 seconds and locks
+  the app that is open. This needs battery optimization to be off for App Lock, which setup asks for. A force stop from
+  App info still lasts.
 
 ## What's new in 3.3
 

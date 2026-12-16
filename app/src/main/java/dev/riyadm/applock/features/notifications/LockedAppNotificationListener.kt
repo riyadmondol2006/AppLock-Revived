@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.services.AppLockManager
+import dev.riyadm.applock.services.keepalive.KeepAliveSettings
+import dev.riyadm.applock.services.keepalive.ProcessHosts
 
 /**
  * Hides the notifications of locked apps. A listener cannot edit another app's notification, so
@@ -29,12 +31,19 @@ class LockedAppNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         val repo = applicationContext.appLockRepository()
+        connected = this
         if (!repo.isHideLockedNotificationsEnabled()) {
-            // Nothing to do; stop receiving every notification on the device until it is turned on.
             HiddenNotificationPlaceholder.cancelAll(this)
-            requestUnbind()
+            // Nothing to do; stop receiving every notification on the device until it is turned
+            // on, unless being bound is what keeps the app alive (see ServiceKeeper).
+            if (KeepAliveSettings.isListenerHostEnabled(this)) {
+                ProcessHosts.set(ProcessHosts.Host.NOTIFICATION_LISTENER, true)
+            } else {
+                requestUnbind()
+            }
             return
         }
+        ProcessHosts.set(ProcessHosts.Host.NOTIFICATION_LISTENER, true)
         recentKeys.clear()
         alertClock.clear()
         removeStalePlaceholders()
@@ -46,7 +55,22 @@ class LockedAppNotificationListener : NotificationListenerService() {
         }
     }
 
+    override fun onListenerDisconnected() = onGone()
+
+    override fun onDestroy() {
+        onGone()
+        super.onDestroy()
+    }
+
+    private fun onGone() {
+        if (connected !== this) return
+        connected = null
+        ProcessHosts.set(ProcessHosts.Host.NOTIFICATION_LISTENER, false)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+        // Cheap way out for a listener that is only bound to keep the app alive.
+        if (!applicationContext.appLockRepository().isHideLockedNotificationsEnabled()) return
         if (sbn == null) return
         val ranking = try {
             val r = Ranking()
@@ -127,6 +151,20 @@ class LockedAppNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "LockedAppNotifListener"
 
+        @Volatile
+        private var connected: LockedAppNotificationListener? = null
+
+        /** Lets go of the listener if neither hiding notifications nor staying alive needs it. */
+        fun unbindIfUnused(context: Context) {
+            if (context.appLockRepository().isHideLockedNotificationsEnabled()) return
+            if (KeepAliveSettings.isListenerHostEnabled(context)) return
+            try {
+                connected?.requestUnbind()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not unbind", e)
+            }
+        }
+
         /** True while the user has granted this app notification access. */
         fun hasAccess(context: Context): Boolean =
             context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -147,6 +185,7 @@ class LockedAppNotificationListener : NotificationListenerService() {
         /** Removes the placeholders (originals that were dismissed cannot be restored). */
         fun onDisabled(context: Context) {
             HiddenNotificationPlaceholder.cancelAll(context.applicationContext)
+            unbindIfUnused(context)
         }
 
         /** Drops the placeholders that the current global and per-app choices no longer want. */

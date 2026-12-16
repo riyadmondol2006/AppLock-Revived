@@ -212,7 +212,7 @@ fun HideNotificationsSection(onOpenPerApp: () -> Unit) {
 }
 
 /** Opens the system's list of apps with notification access; false if the device has no such screen. */
-private fun openNotificationAccessSettings(context: Context): Boolean = try {
+internal fun openNotificationAccessSettings(context: Context): Boolean = try {
     context.startActivity(
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )

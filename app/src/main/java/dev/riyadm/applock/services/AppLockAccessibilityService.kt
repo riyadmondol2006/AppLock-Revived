@@ -42,6 +42,7 @@ import dev.riyadm.applock.features.admin.DeviceAdminController
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenOverlayManager
 import dev.riyadm.applock.services.AppLockConstants.ACCESSIBILITY_SETTINGS_CLASSES
 import dev.riyadm.applock.services.AppLockConstants.EXCLUDED_APPS
+import dev.riyadm.applock.services.keepalive.ProcessHosts
 import dev.riyadm.applock.services.recents.RecentsGuard
 import dev.riyadm.applock.services.watchdog.ProtectionWatchdog
 import rikka.shizuku.Shizuku
@@ -250,6 +251,7 @@ class AppLockAccessibilityService : AccessibilityService() {
 
             instance = this
             isServiceRunning = true
+            ProcessHosts.set(ProcessHosts.Host.ACCESSIBILITY, true)
             refreshKeyboardPackages()
             registerImeObserver()
             NewAppAutoLocker.register(this, this)
@@ -1189,6 +1191,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             Log.d(TAG, "Accessibility service unbound")
             isServiceRunning = false
             if (instance === this) instance = null
+            ProcessHosts.set(ProcessHosts.Host.ACCESSIBILITY, isConnected)
             dismissOverlay()
             recentsGuard.setEnabled(false)
             ProtectionWatchdog.requestCheck()
@@ -1208,6 +1211,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         try {
             isServiceRunning = false
             if (instance === this) instance = null
+            ProcessHosts.set(ProcessHosts.Host.ACCESSIBILITY, isConnected)
             ProtectionWatchdog.requestCheck()
             LogUtils.d(TAG, "Accessibility service destroyed")
 
