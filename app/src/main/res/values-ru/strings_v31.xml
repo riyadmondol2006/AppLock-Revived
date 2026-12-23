@@ -173,6 +173,8 @@
     <string name="policy_sheet_section_profiles">Заблокировано в профилях</string>
     <string name="policy_level_default">По умолчанию</string>
     <string name="policy_level_default_desc">Следовать настройкам биометрии</string>
+    <string name="policy_level_default_profile_desc">Из активного профиля: %1$s</string>
+    <string name="profiles_method_sheet_desc">Как разблокируются приложения, пока активен этот профиль, включая сам App Lock. Приложение с собственным способом разблокировки сохраняет его.</string>
     <string name="policy_level_biometric">Только биометрия</string>
     <string name="policy_level_biometric_desc">Отпечаток пальца или лицо. Если биометрия недоступна, используется PIN-код, графический ключ или пароль</string>
     <string name="policy_level_credential">Только PIN-код, ключ или пароль</string>

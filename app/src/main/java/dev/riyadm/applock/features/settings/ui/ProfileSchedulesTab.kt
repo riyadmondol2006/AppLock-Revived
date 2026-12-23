@@ -340,7 +340,7 @@ internal fun LazyListScope.profileScheduleItems(
 
     item(key = "sc_footer", contentType = "footer") {
         Text(
-            text = stringResource(R.string.schedules_footer),
+            text = stringResource(R.string.schedules_footer) + "\n\n" + stringResource(R.string.schedules_clock_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier

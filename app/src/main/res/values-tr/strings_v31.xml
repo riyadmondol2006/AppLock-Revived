@@ -152,6 +152,8 @@
     <string name="policy_sheet_section_profiles">Profillerde kilitli</string>
     <string name="policy_level_default">Varsayılan</string>
     <string name="policy_level_default_desc">Biyometrik ayarlarını izler</string>
+    <string name="policy_level_default_profile_desc">Etkin profilden: %1$s</string>
+    <string name="profiles_method_sheet_desc">Bu profil etkinken App Lock dahil uygulamaların kilidinin nasıl açılacağı. Kendi kilit açma yöntemi olan uygulama onu korur.</string>
     <string name="policy_level_biometric">Yalnızca biyometrik</string>
     <string name="policy_level_biometric_desc">Parmak izi veya yüz. Biyometrik kullanılamıyorsa PIN, desen veya şifreniz kullanılır</string>
     <string name="policy_level_credential">Yalnızca PIN, desen veya şifre</string>

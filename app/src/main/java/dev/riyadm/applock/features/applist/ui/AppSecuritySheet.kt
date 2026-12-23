@@ -149,7 +149,19 @@ fun AppSecuritySheet(
                         shapes = ListItemDefaults.segmentedShapes(index, levels.size),
                         modifier = Modifier.semantics { role = Role.RadioButton },
                         leadingContent = { SettingsIcon(option.icon) },
-                        supportingContent = { Text(stringResource(option.descriptionRes)) },
+                        supportingContent = {
+                            val profileLevel = profiles.active.securityLevel
+                            Text(
+                                if (option == SecurityLevel.DEFAULT && profileLevel != SecurityLevel.DEFAULT) {
+                                    stringResource(
+                                        R.string.policy_level_default_profile_desc,
+                                        stringResource(profileLevel.titleRes)
+                                    )
+                                } else {
+                                    stringResource(option.descriptionRes)
+                                }
+                            )
+                        },
                         trailingContent = { RadioButton(selected = selected, onClick = null) },
                         colors = settingsItemColors(highlightSelected = true),
                         content = { Text(stringResource(option.titleRes)) }

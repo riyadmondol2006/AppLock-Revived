@@ -2,6 +2,7 @@ package dev.riyadm.applock.services.tasks
 
 import android.app.Application
 import android.content.ComponentName
+import android.os.SystemClock
 import com.google.common.truth.Truth.assertThat
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.features.lockscreen.ui.PasswordOverlayActivity
@@ -25,7 +26,7 @@ class TaskLockerTest {
     private lateinit var app: Application
     private lateinit var repo: AppLockRepository
     private lateinit var locker: TaskLocker
-    private var now = System.currentTimeMillis()
+    private var now = SystemClock.elapsedRealtime()
     private val checks = mutableListOf<Long>()
 
     @Before

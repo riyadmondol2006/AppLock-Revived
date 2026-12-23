@@ -3,6 +3,7 @@ package dev.riyadm.applock.features.intruder.data
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import dev.riyadm.applock.core.schedule.ScheduleClockStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,11 +39,17 @@ object IntruderPhotoStore {
 
     fun directory(context: Context): File = File(context.filesDir, DIR)
 
+    /**
+     * [timestamp] is what the phone's clock showed. The photo is stored with the schedule time of
+     * that moment, the clock [applyRetention] goes by: with the date set back it would otherwise be
+     * deleted right away as an old one.
+     */
     @Synchronized
     fun save(context: Context, jpeg: ByteArray, packageName: String, attempts: Int, timestamp: Long): IntruderPhoto? {
         val dir = directory(context)
         if (!dir.isDirectory && !dir.mkdirs()) return null
-        val name = "${PREFIX}_${timestamp}_${attempts}_$packageName$EXTENSION"
+        val takenAt = ScheduleClockStore(context).look().toScheduleMs(timestamp)
+        val name = "${PREFIX}_${takenAt}_${attempts}_$packageName$EXTENSION"
         val target = File(dir, name)
         val temp = File(dir, "$name.tmp")
         return try {
@@ -52,7 +59,7 @@ object IntruderPhotoStore {
                 return null
             }
             _changes.update { it + 1 }
-            IntruderPhoto(target, timestamp, packageName, attempts)
+            IntruderPhoto(target, takenAt, packageName, attempts)
         } catch (e: Exception) {
             Log.w(TAG, "Could not save photo", e)
             temp.delete()
@@ -81,12 +88,15 @@ object IntruderPhotoStore {
         _changes.update { it + 1 }
     }
 
-    /** Deletes photos older than the retention setting, plus any half-written leftovers. */
+    /**
+     * Deletes photos older than the retention setting, plus any half-written leftovers. Goes by
+     * schedule time, so setting the date ahead doesn't delete them.
+     */
     @Synchronized
     fun applyRetention(context: Context, retentionDays: Int = IntruderSettings(context).retentionDays) {
         val files = directory(context).listFiles() ?: return
         val cutoff = if (retentionDays == IntruderSettings.KEEP_FOREVER) Long.MIN_VALUE
-        else System.currentTimeMillis() - retentionDays * DAY_MS
+        else ScheduleClockStore(context).nowMs() - retentionDays * DAY_MS
         var removed = 0
         files.forEach { file ->
             val photo = parse(file)

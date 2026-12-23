@@ -17,7 +17,7 @@ enum class LockBlockReason {
     /** Shows the permission prompts App Lock and other apps depend on. */
     PERMISSION_CONTROLLER,
 
-    /** A keyboard: it is part of every app, including App Lock's own lock screen. */
+    /** A keyboard that is switched on: it is part of every app, including App Lock's own lock screen. */
     KEYBOARD,
 
     /** The Google app: it draws the search bar and Discover, and hosts Gemini (locked separately). */

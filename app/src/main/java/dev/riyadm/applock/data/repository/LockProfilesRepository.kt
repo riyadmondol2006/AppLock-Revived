@@ -16,7 +16,8 @@ enum class ProfileKind { HOME, WORK, GUEST, CUSTOM }
 
 /**
  * A named set of locked apps with an optional unlock-duration override (minutes, null = use the
- * global setting). [customName] is null for built-in profiles that keep their localized name.
+ * global setting) and unlock method ([SecurityLevel.DEFAULT] = use the global biometric settings).
+ * Both give way to an app's own rule. [customName] is null for built-in profiles that keep their localized name.
  */
 @Immutable
 data class LockProfile(
@@ -25,6 +26,7 @@ data class LockProfile(
     val customName: String?,
     val lockedApps: Set<String>,
     val unlockDurationMinutes: Int?,
+    val securityLevel: SecurityLevel = SecurityLevel.DEFAULT,
 )
 
 @Immutable
@@ -65,6 +67,9 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
     /** Unlock duration of the active profile, or null to use the global setting. */
     fun activeUnlockDurationOverride(): Int? = _state.value.active.unlockDurationMinutes
 
+    /** How apps of the active profile are unlocked, unless they have a level of their own. */
+    fun activeSecurityLevel(): SecurityLevel = _state.value.active.securityLevel
+
     /**
      * Makes [id] the active profile. Returns the apps that are locked now but weren't before,
      * or null if [id] doesn't exist.
@@ -91,7 +96,8 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
             kind = ProfileKind.CUSTOM,
             customName = name.trim().take(MAX_NAME_LENGTH).ifBlank { null },
             lockedApps = current.active.lockedApps,
-            unlockDurationMinutes = current.active.unlockDurationMinutes
+            unlockDurationMinutes = current.active.unlockDurationMinutes,
+            securityLevel = current.active.securityLevel
         )
         write(current.profiles + profile)
         profile
@@ -104,6 +110,8 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
     fun setUnlockDuration(id: String, minutes: Int?) = update(id) {
         it.copy(unlockDurationMinutes = minutes?.coerceAtLeast(0))
     }
+
+    fun setSecurityLevel(id: String, level: SecurityLevel) = update(id) { it.copy(securityLevel = level) }
 
     /** Deletes a custom profile. The active profile and the built-in ones can't be deleted. */
     fun delete(id: String): Boolean = synchronized(lock) {
@@ -210,6 +218,7 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
                 .put(FIELD_APPS, JSONArray(profile.lockedApps.sorted()))
             profile.customName?.let { json.put(FIELD_NAME, it) }
             profile.unlockDurationMinutes?.let { json.put(FIELD_UNLOCK, it) }
+            if (profile.securityLevel != SecurityLevel.DEFAULT) json.put(FIELD_SECURITY, profile.securityLevel.name)
             array.put(json)
         }
         return JSONObject().put(FIELD_PROFILES, array).toString()
@@ -231,7 +240,8 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
                     lockedApps = if (apps == null) emptySet() else {
                         (0 until apps.length()).mapNotNull { apps.optString(it).takeIf(String::isNotBlank) }.toSet()
                     },
-                    unlockDurationMinutes = if (json.has(FIELD_UNLOCK)) json.optInt(FIELD_UNLOCK) else null
+                    unlockDurationMinutes = if (json.has(FIELD_UNLOCK)) json.optInt(FIELD_UNLOCK) else null,
+                    securityLevel = SecurityLevel.fromName(json.optString(FIELD_SECURITY))
                 )
             }.distinctBy { it.id }
         } catch (e: Exception) {
@@ -257,5 +267,6 @@ class LockProfilesRepository(context: Context) : SharedPreferences.OnSharedPrefe
         private const val FIELD_NAME = "name"
         private const val FIELD_APPS = "apps"
         private const val FIELD_UNLOCK = "unlockMinutes"
+        private const val FIELD_SECURITY = "securityLevel"
     }
 }

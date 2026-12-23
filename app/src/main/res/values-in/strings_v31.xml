@@ -42,6 +42,8 @@
     <string name="policy_sheet_section_profiles">Terkunci di profil</string>
     <string name="policy_level_default">Bawaan</string>
     <string name="policy_level_default_desc">Ikuti setelan biometrik</string>
+    <string name="policy_level_default_profile_desc">Dari profil aktif: %1$s</string>
+    <string name="profiles_method_sheet_desc">Cara aplikasi dibuka saat profil ini aktif, termasuk App Lock sendiri. Aplikasi yang punya cara buka kunci sendiri tetap memakainya.</string>
     <string name="policy_level_biometric">Hanya biometrik</string>
     <string name="policy_level_biometric_desc">Sidik jari atau wajah. Menggunakan PIN, pola, atau kata sandi jika biometrik tidak tersedia</string>
     <string name="policy_level_credential">Hanya PIN, pola, atau kata sandi</string>

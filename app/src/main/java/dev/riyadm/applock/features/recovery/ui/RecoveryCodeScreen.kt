@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,9 +45,6 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.features.lockscreen.ui.LockScreen
 import dev.riyadm.applock.features.lockscreen.ui.LockScreenSpec
 import dev.riyadm.applock.ui.components.SecureWindowEffect
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Creates a new recovery code from settings (or the home screen prompt). The current credential
@@ -61,31 +57,28 @@ fun RecoveryCodeScreen(navController: NavController) {
     val context = LocalContext.current
     val repository = remember { context.appLockRepository() }
     val holder: RecoveryCodeHolder = viewModel()
-    val scope = rememberCoroutineScope()
-    var creating by remember { mutableStateOf(false) }
 
     SecureWindowEffect()
 
     val code = holder.code
     if (code == null) {
+        // Not while the new code is being stored: it could never be shown after that. Back is
+        // always handled here, since a handler that is only enabled meanwhile comes a frame late.
+        val leave = dropUnlessResumed { if (!holder.mustStay) navController.popBackStack() }
+        BackHandler(onBack = leave)
+
         LockScreen(
             spec = LockScreenSpec(
                 packageName = context.packageName,
                 title = stringResource(R.string.recovery_reauth_title),
                 subtitle = stringResource(R.string.recovery_reauth_subtitle),
                 fallbackIcon = Icons.Rounded.Key,
-                onClose = dropUnlessResumed { navController.popBackStack() },
+                onClose = leave,
                 closeIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                 closeContentDescription = stringResource(R.string.intro_back),
-                onSuccess = {
-                    if (!creating) {
-                        creating = true
-                        scope.launch {
-                            holder.code = withContext(Dispatchers.Default) { repository.createRecoveryCode() }
-                            creating = false
-                        }
-                    }
-                }
+                // The lock screen reports success after a short animation. When the user has gone
+                // back meanwhile, a new code would replace the old one without ever being shown.
+                onSuccess = dropUnlessResumed { holder.store { repository.createRecoveryCode() } }
             )
         )
         return

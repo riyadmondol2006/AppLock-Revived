@@ -1,6 +1,7 @@
 package dev.riyadm.applock.features.setpassword.ui
 
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -72,6 +73,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -121,6 +127,29 @@ import kotlinx.coroutines.withContext
 
 private enum class SetupStep { VERIFY, CREATE, CONFIRM }
 
+/**
+ * Remembers, in memory only and for a short time, that the current credential (or the device's)
+ * was just confirmed on this screen. The plain screen state is lost whenever the lock screen is
+ * put over it, which happens on the way back from the system's own credential screen on
+ * Android 10 and older; without this the user would be asked to verify again, forever.
+ */
+internal class CredentialSetupProgress : ViewModel() {
+    private var verifiedAt = NONE
+
+    fun markVerified(now: Long = SystemClock.elapsedRealtime()) {
+        verifiedAt = now
+    }
+
+    fun isVerified(now: Long = SystemClock.elapsedRealtime()): Boolean {
+        val at = verifiedAt
+        return at != NONE && now >= at && now - at < RecoveryGrant.VALIDITY_MS
+    }
+
+    private companion object {
+        const val NONE = Long.MIN_VALUE
+    }
+}
+
 private const val MIN_LENGTH = 4
 private const val MAX_PIN_LENGTH = 16
 private const val MAX_PASSWORD_LENGTH = 64
@@ -134,6 +163,8 @@ private const val MAX_PASSWORD_LENGTH = 64
  *
  * With [recovery], the verify step is skipped while a correct recovery code was entered moments
  * ago ([RecoveryGrant]). First-time setup and recovery end by showing a new recovery code once.
+ *
+ * @param onRecoveryDone called when a [recovery] has set the new credential, before the app opens
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -141,7 +172,8 @@ fun CredentialSetupScreen(
     navController: NavController,
     isFirstTimeSetup: Boolean,
     initialKind: LockKind,
-    recovery: Boolean = false
+    recovery: Boolean = false,
+    onRecoveryDone: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -151,22 +183,32 @@ fun CredentialSetupScreen(
 
     val verifyKind = remember { LockKind.fromPref(repository.getLockType()) }
     val recovering = remember { recovery && RecoveryGrant.isActive() }
+    val progress: CredentialSetupProgress = viewModel()
     var step by remember {
-        mutableStateOf(if (isFirstTimeSetup || recovering) SetupStep.CREATE else SetupStep.VERIFY)
+        mutableStateOf(
+            if (isFirstTimeSetup || recovering || progress.isVerified()) SetupStep.CREATE
+            else SetupStep.VERIFY
+        )
     }
     var kind by remember { mutableStateOf(if (isFirstTimeSetup) initialKind else verifyKind) }
     var firstEntry by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
     var verifyWithKeyboard by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
-    var finished by remember { mutableStateOf(false) }
+    // Saved: the lock screen may come up just before this screen is left. Without it, the user
+    // would be asked for a new credential again after unlocking with the one that was just set.
+    var finished by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val ownRoute = remember { navController.currentBackStackEntry?.destination?.route }
     val currentEntry by navController.currentBackStackEntryAsState()
     // A new recovery code waiting to be shown; kept in memory with this screen's entry.
     val recoveryHolder: RecoveryCodeHolder = viewModel()
     val pendingCode = recoveryHolder.code
+    // Stays set after saving, until the recovery code is shown or the screen is left.
+    val saved = recoveryHolder.storing || recoveryHolder.stored || finished
+    val busy = verifying || saved
     val invisiblePattern = remember { repository.isInvisiblePatternEnabled() }
 
     SecureWindowEffect()
@@ -174,7 +216,9 @@ fun CredentialSetupScreen(
     // Only leave once this screen is on top again, so a lock screen pushed on resume
     // while the credential was being hashed is never popped without authentication.
     LaunchedEffect(finished, currentEntry?.destination?.route) {
-        if (!finished || currentEntry?.destination?.route != ownRoute) return@LaunchedEffect
+        // Asked from the controller: the state above only hears of a new screen a moment later.
+        if (!finished || navController.currentDestination?.route != ownRoute) return@LaunchedEffect
+        if (recovery) onRecoveryDone()
         // After a recovery the lock screens below are left behind: the new credential was just set.
         if (isFirstTimeSetup || recovery) {
             navController.navigate(Screen.Main.route) {
@@ -206,35 +250,48 @@ fun CredentialSetupScreen(
         error = null
     }
 
-    fun leave() {
-        if (navController.previousBackStackEntry != null) navController.popBackStack()
-        else activity?.finish()
+    // Not while the new credential is being saved: the recovery code that may come with it would be
+    // stored but never shown.
+    val leave = dropUnlessResumed {
+        if (!recoveryHolder.mustStay) {
+            if (navController.previousBackStackEntry != null) navController.popBackStack()
+            else activity?.finish()
+        }
     }
 
     fun complete() {
+        // Already on the way out: what is saved now could no longer be confirmed to the user.
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val chosen = kind
         val credential = firstEntry
         val issueRecoveryCode = isFirstTimeSetup || recovering
-        busy = true
-        scope.launch {
-            val newCode = withContext(Dispatchers.Default) {
-                // Credential first: if the process dies in between, the old lock type
-                // still matches a stored credential instead of locking the user out.
-                if (chosen == LockKind.PATTERN) repository.setPattern(credential)
-                else repository.setPassword(credential)
-                repository.setLockType(chosen.prefValue)
-                // Replacing the code also invalidates the one used for this recovery.
-                if (issueRecoveryCode) repository.createRecoveryCode() else null
-            }
+        // Saved by the holder, so the new code can't be stored and then lost with this screen.
+        recoveryHolder.store {
+            // Credential first: if the process dies in between, the old lock type
+            // still matches a stored credential instead of locking the user out.
+            if (chosen == LockKind.PATTERN) repository.setPattern(credential)
+            else repository.setPassword(credential)
+            repository.setLockType(chosen.prefValue)
+            // Replacing the code also invalidates the one used for this recovery.
+            val newCode = if (issueRecoveryCode) repository.createRecoveryCode() else null
             if (recovering) RecoveryGrant.clear()
-            haptics.confirm()
-            Toast.makeText(
-                context,
-                context.getString(R.string.password_set_successfully_toast),
-                Toast.LENGTH_SHORT
-            ).show()
-            if (newCode != null) recoveryHolder.code = newCode else finished = true
+            newCode
         }
+    }
+
+    // Reacts to a finished save once this screen is there to do it, which may be a new instance
+    // of it after the activity was recreated.
+    val stored = recoveryHolder.stored
+    LaunchedEffect(stored) {
+        if (!stored) return@LaunchedEffect
+        haptics.confirm()
+        Toast.makeText(
+            context,
+            context.getString(R.string.password_set_successfully_toast),
+            Toast.LENGTH_SHORT
+        ).show()
+        if (recoveryHolder.code == null) finished = true
+        recoveryHolder.takeStored()
     }
 
     fun onRecoveryCodeSaved() {
@@ -256,7 +313,7 @@ fun CredentialSetupScreen(
                     fail(context.getString(R.string.lock_lockout_message, formatLockout(lockoutMs)))
                     return
                 }
-                busy = true
+                verifying = true
                 scope.launch {
                     val valid = withContext(Dispatchers.Default) {
                         val ok = if (verifyKind == LockKind.PATTERN) repository.validatePattern(value)
@@ -264,9 +321,10 @@ fun CredentialSetupScreen(
                         repository.recordUnlockAttempt(context.packageName, ok, verifyKind.logMethod)
                         ok
                     }
-                    busy = false
+                    verifying = false
                     input = ""
                     if (valid) {
+                        progress.markVerified()
                         haptics.confirm()
                         step = SetupStep.CREATE
                         error = null
@@ -346,6 +404,9 @@ fun CredentialSetupScreen(
                 ContextCompat.getMainExecutor(context),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        // Kept outside the screen state: on Android 10 and older the lock
+                        // screen is over this screen by the time it is shown again.
+                        progress.markVerified()
                         haptics.confirm()
                         resetToCreate()
                     }
@@ -363,7 +424,9 @@ fun CredentialSetupScreen(
                 context, R.string.recovery_confirm_saved_toast, Toast.LENGTH_SHORT
             ).show()
 
-            step == SetupStep.CONFIRM -> resetToCreate()
+            // Being saved: too late to start over or to leave, and done in a moment.
+            recoveryHolder.storing || recoveryHolder.stored -> Unit
+            step == SetupStep.CONFIRM && !finished -> resetToCreate()
             isFirstTimeSetup -> Toast.makeText(
                 context, R.string.set_pin_to_continue_toast, Toast.LENGTH_SHORT
             ).show()
@@ -595,6 +658,9 @@ fun CredentialSetupScreen(
             )
             return@Scaffold
         }
+        // Saved before the lock screen came up over this screen. The entered steps are gone since
+        // then, so it would ask for a new credential again until it is left in a moment.
+        if (saved && step != SetupStep.CONFIRM) return@Scaffold
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()

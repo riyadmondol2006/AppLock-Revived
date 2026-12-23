@@ -1,6 +1,8 @@
 package dev.riyadm.applock.core.systemlock
 
 import android.content.Context
+import android.os.Process
+import android.os.SystemClock
 import dev.riyadm.applock.services.AppLockManager
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -99,6 +101,9 @@ object SelfUpdateGrace {
     fun allowInstaller(context: Context, packageName: String, now: Long = System.currentTimeMillis()): Boolean {
         if (!InstallerFlows.isInstallerPackage(packageName)) return false
         if (consumed.get()) return false
+        // The update restarted App Lock. This clock can't be set, unlike the one the update time is
+        // compared with.
+        if (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() > WINDOW_MS) return false
         val info = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull() ?: return false

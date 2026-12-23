@@ -86,8 +86,8 @@ internal object RelockRules {
 }
 
 /**
- * Unlock and exit times per app. Thread safe; times come from the caller so the logic is
- * testable with a fake clock.
+ * Unlock and exit times per app. Thread safe; times come from the caller ([lockClock]) so the logic
+ * is testable with a fake clock.
  */
 internal class UnlockTimeline {
     private val unlockedAt = ConcurrentHashMap<String, Long>()

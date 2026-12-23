@@ -4,9 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.core.trusted.NetworkProfileDecision
@@ -17,8 +19,6 @@ import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * Switches the active lock profile at schedule boundaries, if the user turned on schedules.
@@ -32,7 +32,11 @@ import java.time.ZonedDateTime
  * Network profiles are folded in with [ProfileAutomation], so a linked network keeps its profile
  * while connected even when a window starts.
  *
- * Every entry point runs on the main thread (receivers, the UI and the network switcher).
+ * All times here are schedule time ([ScheduleClock]), not the phone's clock, which anyone holding
+ * the phone can set.
+ *
+ * Every entry point runs on the main thread (receivers, the settings observer, the UI and the
+ * network switcher).
  */
 internal object ScheduleProfileSwitcher {
     private const val TAG = "ScheduleProfileSwitcher"
@@ -44,16 +48,22 @@ internal object ScheduleProfileSwitcher {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Applies the schedule as of [at] and arms the alarm for the boundary after it. */
-    fun sync(context: Context, at: Long = System.currentTimeMillis()) {
+    /** Applies the schedule as of now and arms the alarm for the boundary after it. */
+    fun sync(context: Context) = sync(context, due = null)
+
+    /** [due] is the boundary an alarm was set for, in case it fires a moment early. */
+    private fun sync(context: Context, due: Long?) {
         val app = context.applicationContext
+        val clock = ScheduleClockStore(app).look()
+        val now = clock.toScheduleMs(System.currentTimeMillis())
+        val at = if (due != null && due in now..(now + EARLY_TOLERANCE_MS)) due else now
         try {
-            evaluate(app, at)
+            evaluate(app, clock, at)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to apply the profile schedule", e)
         }
         try {
-            arm(app, at)
+            arm(app, clock, at)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to arm the profile schedule", e)
         }
@@ -65,21 +75,47 @@ internal object ScheduleProfileSwitcher {
         mainHandler.post { sync(app) }
     }
 
-    fun onAlarm(context: Context, intent: Intent) {
-        val now = System.currentTimeMillis()
-        val due = intent.getLongExtra(EXTRA_AT, 0L)
-        sync(context, if (due in now..(now + EARLY_TOLERANCE_MS)) due else now)
+    /**
+     * For app start, once per process: looks at the clock whenever automatic time or time zone is
+     * switched on or off. The system sends no broadcast for that, and a change made by hand while
+     * they are off can only be told from one made by the phone if switching them off was seen.
+     */
+    fun watchAutomaticTime(context: Context) {
+        val app = context.applicationContext
+        val observer = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) = sync(app)
+        }
+        try {
+            app.contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.AUTO_TIME), false, observer
+            )
+            app.contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.AUTO_TIME_ZONE), false, observer
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to watch the automatic time settings", e)
+        }
     }
 
-    /** What the schedule wants at [at], or null when schedules are off. Used by the network switcher. */
-    fun currentDecision(
-        context: Context,
-        existingProfileIds: Set<String>,
-        at: Long = System.currentTimeMillis(),
-    ): ScheduleDecision? {
+    fun onAlarm(context: Context, intent: Intent) = sync(context, intent.getLongExtra(EXTRA_AT, 0L))
+
+    /**
+     * The owner unlocked App Lock: a date, time or time zone that was set by hand counts from now
+     * on. Only call this after authentication.
+     */
+    fun trustClock(context: Context) {
+        val app = context.applicationContext
+        ScheduleClockStore(app).trust()
+        sync(app)
+    }
+
+    /** What the schedule wants now, or null when schedules are off. Used by the network switcher. */
+    fun currentDecision(context: Context, existingProfileIds: Set<String>): ScheduleDecision? {
         val settings = ScheduleSettings(context)
         if (!settings.isEnabled()) return null
-        return ProfileSchedules.decide(settings.getRules(), settings.getDefaultProfileId(), existingProfileIds, zoned(at))
+        val clock = ScheduleClockStore(context).look()
+        val now = clock.at(clock.toScheduleMs(System.currentTimeMillis()))
+        return ProfileSchedules.decide(settings.getRules(), settings.getDefaultProfileId(), existingProfileIds, now)
     }
 
     fun canScheduleExact(context: Context): Boolean {
@@ -91,13 +127,13 @@ internal object ScheduleProfileSwitcher {
         }
     }
 
-    private fun evaluate(context: Context, at: Long) {
+    private fun evaluate(context: Context, clock: ScheduleClock, at: Long) {
         val settings = ScheduleSettings(context)
         if (!settings.isEnabled()) return
         val repository = context.appLockRepository()
         val state = repository.profiles.state.value
         val existing = state.profiles.mapTo(HashSet()) { it.id }
-        val schedule = ProfileSchedules.decide(settings.getRules(), settings.getDefaultProfileId(), existing, zoned(at))
+        val schedule = ProfileSchedules.decide(settings.getRules(), settings.getDefaultProfileId(), existing, clock.at(at))
         val lastKey = settings.getLastKey()
         if (schedule.situationKey == lastKey) return
 
@@ -149,12 +185,12 @@ internal object ScheduleProfileSwitcher {
         }
     }
 
-    private fun arm(context: Context, from: Long) {
+    private fun arm(context: Context, clock: ScheduleClock, from: Long) {
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
         val settings = ScheduleSettings(context)
         val next = if (settings.isEnabled()) {
             val existing = context.appLockRepository().profiles.state.value.profiles.mapTo(HashSet()) { it.id }
-            ProfileSchedules.nextBoundary(ProfileSchedules.liveRules(settings.getRules(), existing), zoned(from))
+            ProfileSchedules.nextBoundary(ProfileSchedules.liveRules(settings.getRules(), existing), clock.at(from))
         } else {
             null
         }
@@ -162,11 +198,12 @@ internal object ScheduleProfileSwitcher {
             existingAlarm(context)?.let { alarmManager.cancel(it) }
             return
         }
-        val triggerAt = next.toInstant().toEpochMilli()
+        val boundary = next.toInstant().toEpochMilli()
+        val triggerAt = clock.toWallMs(boundary)
         val operation = PendingIntent.getBroadcast(
             context,
             REQUEST_BOUNDARY,
-            boundaryIntent(context).putExtra(EXTRA_AT, triggerAt),
+            boundaryIntent(context).putExtra(EXTRA_AT, boundary),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val exact = canScheduleExact(context) && try {
@@ -189,6 +226,4 @@ internal object ScheduleProfileSwitcher {
 
     private fun boundaryIntent(context: Context): Intent =
         Intent(context, ScheduleReceiver::class.java).setAction(ACTION_BOUNDARY)
-
-    private fun zoned(at: Long): ZonedDateTime = ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
 }

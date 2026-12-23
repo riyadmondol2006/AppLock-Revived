@@ -155,6 +155,8 @@
     <string name="policy_sheet_section_profiles">Bị khóa trong hồ sơ</string>
     <string name="policy_level_default">Mặc định</string>
     <string name="policy_level_default_desc">Theo cài đặt sinh trắc học</string>
+    <string name="policy_level_default_profile_desc">Theo hồ sơ đang hoạt động: %1$s</string>
+    <string name="profiles_method_sheet_desc">Cách mở khóa ứng dụng khi hồ sơ này đang hoạt động, kể cả chính App Lock. Ứng dụng có cách mở khóa riêng sẽ giữ cách đó.</string>
     <string name="policy_level_biometric">Chỉ sinh trắc học</string>
     <string name="policy_level_biometric_desc">Vân tay hoặc khuôn mặt. Dùng mã PIN, hình mở khóa hoặc mật khẩu nếu sinh trắc học không khả dụng</string>
     <string name="policy_level_credential">Chỉ dùng mã mở khóa</string>

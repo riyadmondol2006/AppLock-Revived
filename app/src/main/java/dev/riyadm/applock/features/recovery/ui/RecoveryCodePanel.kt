@@ -47,9 +47,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.riyadm.appintro.MorphingHero
 import dev.riyadm.applock.R
 import dev.riyadm.applock.features.recovery.domain.RecoveryCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Holds a freshly created recovery code while it is on screen. It lives with the navigation entry,
@@ -58,6 +63,42 @@ import dev.riyadm.applock.features.recovery.domain.RecoveryCode
  */
 class RecoveryCodeHolder : ViewModel() {
     var code by mutableStateOf<String?>(null)
+
+    /** A [store] is still writing. */
+    var storing by mutableStateOf(false)
+        private set
+
+    /** A [store] has finished and the screen hasn't reacted to it yet (see [takeStored]). */
+    var stored by mutableStateOf(false)
+        private set
+
+    /** A new code is on its way or waits to be noted down: leaving the screen now would lose it. */
+    val mustStay: Boolean get() = storing || code != null
+
+    /**
+     * Runs [write], which saves a credential and/or a new recovery code, and keeps the code it
+     * returns in [code]. Writing and keeping are one step that nothing can split: a new code
+     * that is stored but never shown would leave the user without a working one. So this runs
+     * here instead of in the screen, which goes away when the activity is recreated or the lock
+     * screen is put over it.
+     */
+    fun store(write: () -> String?) {
+        if (storing) return
+        storing = true
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                try {
+                    code = withContext(Dispatchers.Default) { write() }
+                    stored = true
+                } finally {
+                    storing = false
+                }
+            }
+        }
+    }
+
+    /** True once per finished [store], for the screen to show its confirmation and move on. */
+    fun takeStored(): Boolean = stored.also { stored = false }
 }
 
 /**

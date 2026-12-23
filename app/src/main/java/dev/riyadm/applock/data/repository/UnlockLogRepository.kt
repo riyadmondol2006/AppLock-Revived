@@ -3,6 +3,7 @@ package dev.riyadm.applock.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import dev.riyadm.applock.core.schedule.ScheduleClockStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -10,10 +11,15 @@ import org.json.JSONObject
  * Stores a bounded, on-device history of unlock attempts on locked apps: at most
  * [MAX_ENTRIES] entries, none older than the retention period chosen in settings.
  * Nothing here ever leaves the device.
+ *
+ * Entries are stamped and expire by schedule time ([ScheduleClockStore]), not by the phone's clock:
+ * whoever holds the phone could otherwise set the date ahead, or back while trying PINs, and have
+ * the attempts deleted as old ones.
  */
 class UnlockLogRepository(context: Context) {
 
     private val hardening = HardeningPreferences(context)
+    private val clock = ScheduleClockStore(context)
 
     enum class Method { PIN, PATTERN, PASSWORD, BIOMETRIC, RECOVERY_CODE }
 
@@ -29,7 +35,7 @@ class UnlockLogRepository(context: Context) {
 
     @Synchronized
     fun add(packageName: String, success: Boolean, method: Method) {
-        val now = System.currentTimeMillis()
+        val now = clock.nowMs()
         val entries = readArray()
         entries.put(
             JSONObject()
@@ -46,7 +52,7 @@ class UnlockLogRepository(context: Context) {
     fun prune() {
         val entries = readArray()
         if (entries.length() == 0) return
-        val trimmed = entries.trimmed(System.currentTimeMillis())
+        val trimmed = entries.trimmed(clock.nowMs())
         if (trimmed.length() != entries.length()) {
             preferences.edit { putString(KEY_ENTRIES, trimmed.toString()) }
         }
@@ -56,7 +62,7 @@ class UnlockLogRepository(context: Context) {
     @Synchronized
     fun getEntries(): List<Entry> {
         val array = readArray()
-        val cutoff = retentionCutoff(System.currentTimeMillis())
+        val cutoff = retentionCutoff(clock.nowMs())
         return (0 until array.length()).mapNotNull { i ->
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             if (o.optLong(FIELD_TIME) < cutoff) return@mapNotNull null

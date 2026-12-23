@@ -149,6 +149,8 @@
     <string name="policy_level_credential_desc">始终要求输入 PIN 码、图案或密码</string>
     <string name="policy_level_default">默认</string>
     <string name="policy_level_default_desc">遵循生物识别设置</string>
+    <string name="policy_level_default_profile_desc">来自当前配置文件：%1$s</string>
+    <string name="profiles_method_sheet_desc">此配置文件启用时应用的解锁方式，也包括 App Lock 本身。设有独立解锁方式的应用保持不变。</string>
     <string name="policy_level_two_step">两步验证</string>
     <string name="policy_level_two_step_desc">先生物识别，再输入凭据。两者均需通过</string>
     <string name="policy_lock_biometric_required">请使用指纹或人脸解锁</string>

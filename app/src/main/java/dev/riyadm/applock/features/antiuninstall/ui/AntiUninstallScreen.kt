@@ -63,6 +63,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.compose.animation.animateColorAsState
@@ -126,7 +127,7 @@ fun AntiUninstallScreen(
         checkedSectionTitle = stringResource(R.string.anti_uninstall_section_protected),
         checkedThumbIcon = Icons.Rounded.Shield,
         addPackageDescription = stringResource(R.string.anti_uninstall_add_desc),
-        onBack = { navController.navigateUp() },
+        onBack = dropUnlessResumed { navController.navigateUp() },
         onToggle = viewModel::setProtected,
         onAddPackage = viewModel::addManualPackage,
         pendingPackages = pending,

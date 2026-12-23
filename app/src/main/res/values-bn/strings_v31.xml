@@ -155,6 +155,8 @@
     <string name="policy_level_credential_desc">সবসময় আপনার পিন, প্যাটার্ন বা পাসওয়ার্ড চাইবে</string>
     <string name="policy_level_default">ডিফল্ট</string>
     <string name="policy_level_default_desc">বায়োমেট্রিক সেটিংস অনুসরণ করে</string>
+    <string name="policy_level_default_profile_desc">সক্রিয় প্রোফাইল থেকে: %1$s</string>
+    <string name="profiles_method_sheet_desc">এই প্রোফাইল সক্রিয় থাকলে অ্যাপগুলো কীভাবে আনলক হবে, App Lock নিজেও এর মধ্যে পড়ে। যে অ্যাপের নিজস্ব আনলক পদ্ধতি আছে, সেটিরটাই থাকবে।</string>
     <string name="policy_level_two_step">দুই-ধাপ</string>
     <string name="policy_level_two_step_desc">বায়োমেট্রিক, তারপর আপনার পিন/প্যাটার্ন/পাসওয়ার্ড। দুটোই প্রয়োজন</string>
     <string name="policy_lock_biometric_required">আনলক করতে আপনার ফিঙ্গারপ্রিন্ট বা ফেস ব্যবহার করুন</string>

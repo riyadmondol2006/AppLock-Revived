@@ -3,7 +3,10 @@ package dev.riyadm.applock.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import dev.riyadm.applock.core.lockout.LockoutWindow
+import dev.riyadm.applock.core.pause.PauseClock
 import dev.riyadm.applock.core.pause.PauseWindow
+import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.utils.SecurityUtils
 import dev.riyadm.applock.features.notifications.AppHideMode
 import dev.riyadm.applock.features.notifications.HideNotificationsPolicy
@@ -13,7 +16,11 @@ import dev.riyadm.applock.features.recovery.domain.RecoveryCode
  * Repository for managing application preferences and settings.
  * Handles all SharedPreferences operations with proper separation of concerns.
  */
-class PreferencesRepository(context: Context) {
+class PreferencesRepository(
+    context: Context,
+    /** The clocks the failed-attempt lockout is measured with; replaced in tests. */
+    private val clock: () -> PauseClock = { ProtectionPause.clock(context) }
+) {
 
     private val appLockPrefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME_APP_LOCK, Context.MODE_PRIVATE)
@@ -345,13 +352,13 @@ class PreferencesRepository(context: Context) {
             // Each further lockout in the same streak doubles, capped at 16x
             val streak = appLockPrefs.getInt(KEY_LOCKOUT_STREAK, 0)
             val multiplier = 1L shl streak.coerceAtMost(4)
-            val until = System.currentTimeMillis() + getLockoutDurationSeconds() * 1000L * multiplier
+            val window = LockoutWindow.start(getLockoutDurationSeconds() * 1000L * multiplier, clock())
             appLockPrefs.edit(commit = true) {
                 putInt(KEY_FAILED_ATTEMPTS, 0)
                 putInt(KEY_LOCKOUT_STREAK, streak + 1)
-                putLong(KEY_LOCKOUT_UNTIL, until)
+                putLockout(window)
             }
-            return until
+            return window?.untilWallMs ?: 0L
         }
         appLockPrefs.edit(commit = true) { putInt(KEY_FAILED_ATTEMPTS, count) }
         return 0L
@@ -362,19 +369,54 @@ class PreferencesRepository(context: Context) {
         appLockPrefs.edit(commit = true) {
             putInt(KEY_FAILED_ATTEMPTS, 0)
             putInt(KEY_LOCKOUT_STREAK, 0)
-            putLong(KEY_LOCKOUT_UNTIL, 0L)
+            putLockout(null)
         }
     }
 
-    /** Remaining lockout in milliseconds, or 0 if input is allowed. */
+    /**
+     * Remaining lockout in milliseconds, or 0 if input is allowed. Measured on the elapsed clock
+     * (see [LockoutWindow]), so changing the date neither skips a lockout nor stretches it.
+     */
+    @Synchronized
     fun getRemainingLockoutMs(): Long {
-        val until = getLockoutUntil()
-        val now = System.currentTimeMillis()
-        if (until <= now) return 0L
-        val remaining = until - now
-        // Guard against the clock being moved back to escape a lockout
+        val untilWall = getLockoutUntil()
+        if (untilWall <= 0L) return 0L
+        val now = clock()
         val cap = getLockoutDurationSeconds().coerceAtLeast(0) * 1000L * 16
-        return remaining.coerceIn(0L, cap)
+        val stored = try {
+            if (appLockPrefs.contains(KEY_LOCKOUT_DURATION_MS)) {
+                LockoutWindow(
+                    untilWallMs = untilWall,
+                    untilElapsedMs = appLockPrefs.getLong(KEY_LOCKOUT_UNTIL_ELAPSED, 0L),
+                    bootCount = appLockPrefs.getInt(KEY_LOCKOUT_BOOT_COUNT, -1),
+                    durationMs = appLockPrefs.getLong(KEY_LOCKOUT_DURATION_MS, 0L)
+                )
+            } else {
+                // Stored by a version that only kept the wall clock end.
+                null
+            }
+        } catch (_: ClassCastException) {
+            null
+        }
+        val current = if (stored != null) stored.at(now) else LockoutWindow.fromWallClock(untilWall, cap, now)
+        // Written back when it ended, so a reboot much later doesn't start it again, and when it
+        // was restarted after a reboot or taken over from the old format.
+        if (stored == null || current != stored) appLockPrefs.edit { putLockout(current) }
+        return current?.remainingMs(now)?.coerceAtMost(cap) ?: 0L
+    }
+
+    private fun SharedPreferences.Editor.putLockout(window: LockoutWindow?) {
+        if (window == null) {
+            putLong(KEY_LOCKOUT_UNTIL, 0L)
+            remove(KEY_LOCKOUT_UNTIL_ELAPSED)
+            remove(KEY_LOCKOUT_BOOT_COUNT)
+            remove(KEY_LOCKOUT_DURATION_MS)
+        } else {
+            putLong(KEY_LOCKOUT_UNTIL, window.untilWallMs)
+            putLong(KEY_LOCKOUT_UNTIL_ELAPSED, window.untilElapsedMs)
+            putInt(KEY_LOCKOUT_BOOT_COUNT, window.bootCount)
+            putLong(KEY_LOCKOUT_DURATION_MS, window.durationMs)
+        }
     }
 
     // Update checks (the only network access the app makes)
@@ -489,6 +531,9 @@ class PreferencesRepository(context: Context) {
         private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
         private const val KEY_LOCKOUT_STREAK = "lockout_streak"
         private const val KEY_LOCKOUT_UNTIL = "lockout_until"
+        private const val KEY_LOCKOUT_UNTIL_ELAPSED = "lockout_until_elapsed"
+        private const val KEY_LOCKOUT_BOOT_COUNT = "lockout_boot_count"
+        private const val KEY_LOCKOUT_DURATION_MS = "lockout_duration_ms"
         private const val KEY_UPDATE_CHECK = "update_check_enabled"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_SKIPPED_UPDATE = "skipped_update_version"

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,15 +21,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.riyadm.applock.R
 import dev.riyadm.applock.data.repository.AppLockRepository
-import dev.riyadm.applock.data.repository.BackupCrypto
 import dev.riyadm.applock.data.repository.BackupRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupSection"
 
@@ -40,18 +43,21 @@ fun BackupSection(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val backup = remember(repository) { BackupRepository(context.applicationContext, repository) }
+    val appContext = context.applicationContext
+    // Belongs to the settings page, so the work outlives the lock screen shown over it.
+    val model: BackupViewModel = viewModel { BackupViewModel(appContext, repository) }
     val currentOnImported by rememberUpdatedState(onImported)
-    var busy by remember { mutableStateOf(false) }
+    val busy = model.busy
     val haptics = rememberSettingsHaptics()
 
     var showExportDialog by remember { mutableStateOf(false) }
-    // Password chosen for the export in progress; null exports a plain file.
-    var exportPassword by remember { mutableStateOf<CharArray?>(null) }
+    // Whether the export in progress has a password. Saved, unlike the password itself, which the
+    // model holds.
     var exportEncrypted by rememberSaveable { mutableStateOf(false) }
-    // Encrypted file waiting for its password.
-    var pendingImport by remember { mutableStateOf<Uri?>(null) }
-    var wrongPasswordCount by remember { mutableIntStateOf(0) }
+    // Encrypted file waiting for its password. Saved, because coming back from the file picker
+    // puts the lock screen on top and this section leaves the screen until it is unlocked.
+    var pendingImport by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var wrongPasswordCount by rememberSaveable { mutableIntStateOf(0) }
 
     fun showMessage(message: String, long: Boolean = false) {
         scope.launch {
@@ -64,45 +70,20 @@ fun BackupSection(
         }
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(BackupRepository.MIME_TYPE)
-    ) { uri ->
-        val password = exportPassword
-        val wantedEncryption = exportEncrypted
-        exportPassword = null
-        exportEncrypted = false
-        if (uri == null) {
-            password?.fill('\u0000')
-            return@rememberLauncherForActivityResult
-        }
-        if (wantedEncryption && password == null) {
-            // The screen was recreated while the file picker was open and the password is gone
-            // (it is never saved). Don't silently write an unencrypted file instead.
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-            showMessage(context.getString(R.string.backup_export_interrupted), long = true)
-            return@rememberLauncherForActivityResult
-        }
-        busy = true
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    try {
-                        backup.export(uri, password)
-                    } finally {
-                        password?.fill('\u0000')
-                    }
-                }
-            }
-            busy = false
-            result.onSuccess {
+    fun showOutcome(outcome: BackupOutcome) {
+        when (outcome) {
+            is BackupOutcome.Exported -> {
                 haptics.confirm()
                 showMessage(
                     context.getString(
-                        if (password != null) R.string.backup_export_success_encrypted
+                        if (outcome.encrypted) R.string.backup_export_success_encrypted
                         else R.string.settings_backup_export_success
                     )
                 )
-            }.onFailure { e ->
+            }
+
+            is BackupOutcome.ExportFailed -> {
+                val e = outcome.error
                 Log.e(TAG, "Export failed", e)
                 haptics.reject()
                 showMessage(
@@ -113,40 +94,26 @@ fun BackupSection(
                     long = true
                 )
             }
-        }
-    }
 
-    fun runImport(uri: Uri, password: CharArray?) {
-        busy = true
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    try {
-                        backup.import(uri, password)
-                    } finally {
-                        password?.fill('\u0000')
-                    }
-                }
-            }
-            busy = false
-            result.onSuccess {
+            BackupOutcome.ExportInterrupted ->
+                showMessage(context.getString(R.string.backup_export_interrupted), long = true)
+
+            is BackupOutcome.Imported -> {
                 pendingImport = null
                 wrongPasswordCount = 0
                 haptics.confirm()
-                currentOnImported(it)
-            }.onFailure { e ->
-                when (e) {
-                    is BackupRepository.PasswordRequiredException -> {
-                        wrongPasswordCount = 0
-                        pendingImport = uri
-                        return@onFailure
-                    }
+                currentOnImported(outcome.result)
+            }
 
-                    is BackupCrypto.WrongPasswordException -> {
-                        wrongPasswordCount++
-                        return@onFailure
-                    }
-                }
+            is BackupOutcome.PasswordRequired -> {
+                wrongPasswordCount = 0
+                pendingImport = outcome.uri
+            }
+
+            BackupOutcome.WrongPassword -> wrongPasswordCount++
+
+            is BackupOutcome.ImportFailed -> {
+                val e = outcome.error
                 Log.e(TAG, "Import failed", e)
                 pendingImport = null
                 haptics.reject()
@@ -167,6 +134,39 @@ fun BackupSection(
         }
     }
 
+    // Results are only taken while this page is in front. One that arrives under the lock screen
+    // (or while it slides in) would be shown to nobody, so it waits in the model until then.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(model, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { model.outcome }.collect {
+                model.takeOutcome()?.let(::showOutcome)
+            }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(BackupRepository.MIME_TYPE)
+    ) { uri ->
+        val password = model.takeExportPassword()
+        val wantedEncryption = exportEncrypted
+        exportEncrypted = false
+        if (uri == null) {
+            password?.fill('\u0000')
+            return@rememberLauncherForActivityResult
+        }
+        if (wantedEncryption && password == null) {
+            // App Lock was closed by the system while the file picker was open and the password is
+            // gone (it is never saved). Don't silently write an unencrypted file instead.
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            model.report(BackupOutcome.ExportInterrupted)
+            return@rememberLauncherForActivityResult
+        }
+        model.export(uri, password)
+    }
+
+    fun runImport(uri: Uri, password: CharArray?) = model.import(uri, password)
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -175,7 +175,7 @@ fun BackupSection(
 
     fun launchExport(password: CharArray?) {
         showExportDialog = false
-        exportPassword = password
+        model.holdExportPassword(password)
         exportEncrypted = password != null
         try {
             exportLauncher.launch(
@@ -183,9 +183,8 @@ fun BackupSection(
                 else BackupRepository.SUGGESTED_FILE_NAME
             )
         } catch (_: ActivityNotFoundException) {
-            exportPassword = null
+            model.holdExportPassword(null)
             exportEncrypted = false
-            password?.fill('\u0000')
             showMessage(context.getString(R.string.settings_backup_no_file_picker), long = true)
         }
     }

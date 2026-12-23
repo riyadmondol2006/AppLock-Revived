@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** How a single locked app is unlocked. There is still only one credential and the device biometrics. */
+/** How a locked app, or every app of a profile, is unlocked. There is still only one credential and the device biometrics. */
 enum class SecurityLevel {
-    /** Follow the global biometric settings. */
+    /** Follow the active profile, or the global biometric settings if that has no level either. */
     DEFAULT,
 
     /** Fingerprint / face. Falls back to the credential when biometrics can't be used. */
@@ -103,13 +103,16 @@ data class AppLockPolicy(
 
 /**
  * Per-app [SecurityLevel]s and relock rules, each stored in their own preferences file. Apps
- * without an entry use [SecurityLevel.DEFAULT] and the profile / global unlock duration.
+ * without an entry use the profile's level and the profile / global unlock duration.
  */
 class AppPolicyRepository(
     context: Context,
     private val globalBiometricEnabled: () -> Boolean,
     private val globalAutoPrompt: () -> Boolean,
+    private val profileLevel: () -> SecurityLevel = { SecurityLevel.DEFAULT },
 ) {
+    private val ownPackage = context.packageName
+
     private val preferences: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -157,8 +160,29 @@ class AppPolicyRepository(
 
     fun levelFor(packageName: String): SecurityLevel = _levels.value[packageName] ?: SecurityLevel.DEFAULT
 
-    fun policyFor(packageName: String): AppLockPolicy =
-        AppLockPolicy.from(levelFor(packageName), globalBiometricEnabled(), globalAutoPrompt())
+    fun policyFor(packageName: String): AppLockPolicy {
+        val policy = AppLockPolicy.from(effectiveLevel(packageName), globalBiometricEnabled(), globalAutoPrompt())
+        // App Lock itself always takes the credential too. With a sensor that is there but no longer
+        // reads anything, the lock screens never fall back to it, and the owner couldn't get in.
+        return if (packageName == ownPackage) policy.copy(allowCredential = true) else policy
+    }
+
+    /**
+     * The app's own level, else the active profile's. The profile's also counts for App Lock's own
+     * lock screen: a fingerprint that opens App Lock could simply pick another profile. Two-step
+     * asks only for the credential there, because a finger the sensor no longer reads would lock
+     * the owner out of the setting itself.
+     */
+    private fun effectiveLevel(packageName: String): SecurityLevel {
+        val own = levelFor(packageName)
+        if (own != SecurityLevel.DEFAULT) return own
+        val profile = profileLevel()
+        return if (packageName == ownPackage && profile == SecurityLevel.TWO_STEP) {
+            SecurityLevel.CREDENTIAL_ONLY
+        } else {
+            profile
+        }
+    }
 
     fun setLevel(packageName: String, level: SecurityLevel) {
         if (packageName.isBlank()) return

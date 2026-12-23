@@ -155,6 +155,8 @@
     <string name="policy_level_credential_desc">Demande toujours votre code PIN, schéma ou mot de passe</string>
     <string name="policy_level_default">Par défaut</string>
     <string name="policy_level_default_desc">Suit les paramètres de biométrie</string>
+    <string name="policy_level_default_profile_desc">Selon le profil actif : %1$s</string>
+    <string name="profiles_method_sheet_desc">Comment les applications se déverrouillent quand ce profil est actif, y compris App Lock. Une application qui a sa propre méthode de déverrouillage la conserve.</string>
     <string name="policy_level_two_step">Double vérification</string>
     <string name="policy_level_two_step_desc">Biométrie, puis code PIN, schéma ou mot de passe. Les deux sont obligatoires</string>
     <string name="policy_lock_biometric_required">Utilisez votre empreinte digitale ou votre visage pour déverrouiller</string>

@@ -239,6 +239,8 @@
     <string name="policy_sheet_section_profiles">In Profilen gesperrt</string>
     <string name="policy_level_default">Standard</string>
     <string name="policy_level_default_desc">Folgt den Biometrie-Einstellungen</string>
+    <string name="policy_level_default_profile_desc">Vom aktiven Profil: %1$s</string>
+    <string name="profiles_method_sheet_desc">So werden Apps entsperrt, während dieses Profil aktiv ist, auch App Lock selbst. Eine App mit eigener Entsperrmethode behält diese.</string>
     <string name="policy_level_biometric">Nur Biometrie</string>
     <string name="policy_level_biometric_desc">Fingerabdruck oder Gesichtsentsperrung. Ist Biometrie nicht verfügbar, wird deine PIN, dein Muster oder Passwort verwendet</string>
     <string name="policy_level_credential">Nur PIN, Muster oder Passwort</string>

@@ -14,6 +14,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.database.ContentObserver
+import android.graphics.Point
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.LocaleList
@@ -21,6 +24,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
@@ -71,6 +75,13 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     /** When the lock of [overlayPackage] was put up. */
     private var lockRaisedAt = 0L
+
+    /**
+     * Whether [overlayPackage] was itself seen as an app on screen. False for a lock that was only
+     * raised for something floating: the quick settings tiles, an uninstall dialog, a Gemini
+     * overlay, a bubble. Once that is gone there is nothing left to cover.
+     */
+    private var lockCoversApp = false
 
     /** When the app under the lock started to leave the screen (see [takeDownLock]); 0 if it isn't. */
     private var leavingSince = 0L
@@ -191,7 +202,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         /** Re-evaluates what is on screen, locking anything that is no longer unlocked. */
         fun recheckForegroundApp() {
             val service = instance ?: return
-            service.mainHandler.post { service.scanVisibleWindows() }
+            service.mainHandler.post {
+                service.scanVisibleWindows()
+                // After a profile switch a lock that stays can ask for something else.
+                service.overlayManager?.refreshPolicy()
+            }
         }
 
         internal fun onAppUnlocked(packageName: String) {
@@ -416,7 +431,7 @@ class AppLockAccessibilityService : AccessibilityService() {
     /** Locked apps that would ask for authentication if they were opened right now. */
     private fun packagesHiddenInRecents(): Set<String> {
         val trusted = TrustedNetworkMonitor.isTrusted()
-        val now = System.currentTimeMillis()
+        val now = lockClock()
         return config.lockedApps().filterTo(HashSet()) { pkg ->
             !AppLockManager.isWithinUnlockDuration(pkg, appLockRepository.getUnlockTimeDuration(pkg), now) &&
                     (!trusted || appLockRepository.policyFor(pkg).requireBoth)
@@ -450,7 +465,7 @@ class AppLockAccessibilityService : AccessibilityService() {
             onHostWindowStateChanged(event, packageName)
             return
         }
-        if (isIgnoredPackage(packageName)) return
+        if (isIgnoredPackage(packageName) && !isLockedKeyboardScreen(event, packageName)) return
 
         val className = event.className?.toString().orEmpty()
         if (className.startsWith("android.widget.Toast")) return
@@ -489,7 +504,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (AppLockManager.isWithinUnlockDuration(
                 packageName,
                 appLockRepository.getUnlockTimeDuration(packageName),
-                System.currentTimeMillis()
+                lockClock()
             )
         ) {
             return
@@ -509,6 +524,9 @@ class AppLockAccessibilityService : AccessibilityService() {
             val snapshot = visibleWindows()
             if (packageName !in snapshot.appPackages && packageName !in snapshot.floatingPackages) return
         }
+        // A dialog over a locked app: the lock below covers both and stays (see onForegroundChanged).
+        val overlay = overlayPackage
+        if (overlay != null && overlay != packageName && isDialogOverHiddenApps(visibleWindows())) return
         maybeLock(packageName)
     }
 
@@ -542,27 +560,38 @@ class AppLockAccessibilityService : AccessibilityService() {
 
         val unlocked = AppLockManager.unlockedAppsSnapshot() - packageName
         val overlay = overlayPackage
+        var lockStaysBelow = false
         if ((unlocked.isNotEmpty() && packageName !in triggerExcluded) || (overlay != null && overlay != packageName)) {
             val snapshot = visibleWindows()
             if (snapshot.complete) {
+                // Another app's dialog on top: the apps below are no longer listed, but they are
+                // still to be seen around it. Nothing below was left, and a lock stays.
+                val overDialog = packageName !in recentsHosts() && isDialogOverHiddenApps(snapshot)
                 // A permission dialog, the chooser or the system UI on top doesn't mean the
                 // user left the app below.
-                if (packageName !in triggerExcluded && !isTransientWindow(packageName)) {
+                if (!overDialog && packageName !in triggerExcluded && !isTransientWindow(packageName)) {
                     RelockRules.sessionsToEnd(unlocked, snapshot.appPackages, ::isTransientWindow)
                         .filter { !isFloatingGuardOnScreen(it, snapshot) }
                         .forEach(AppLockManager::revokeTemporaryUnlock)
                 }
+                if (overlay != null && overlay in snapshot.appPackages) lockCoversApp = true
                 if (overlay != null && overlay != packageName && overlay !in snapshot.appPackages &&
                     !isFloatingGuardOnScreen(overlay, snapshot)
                 ) {
-                    takeDownLock(goingHome = packageName in recentsHosts())
+                    if (overDialog && lockCoversApp) {
+                        lockStaysBelow = true
+                    } else {
+                        takeDownLock(goingHome = packageName in recentsHosts())
+                    }
                 }
             }
             // Windows that are animating out are still listed; look again once they settle.
             scheduleWindowScan()
         }
 
-        if (packageName !in exitedPackages) {
+        // The lock that stays covers the dialog as well. Moving it to the dialog's app would
+        // show the app below as soon as that one is unlocked.
+        if (packageName !in exitedPackages && !lockStaysBelow) {
             maybeLock(packageName)
         }
     }
@@ -578,7 +607,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (AppLockManager.resumeIfWithinUnlockDuration(
                 packageName,
                 appLockRepository.getUnlockTimeDuration(packageName),
-                System.currentTimeMillis()
+                lockClock()
             )
         ) {
             return false
@@ -587,6 +616,16 @@ class AppLockAccessibilityService : AccessibilityService() {
         showLockScreenOverlay(packageName)
         return true
     }
+
+    /**
+     * Whether a lock that is up for [packageName] has lost its reason: the app is no longer
+     * locked (a profile or schedule switch, a guard switched off) or a trusted network now lets
+     * it through. Mirrors what [maybeLock] checks before raising one; what only holds a new lock
+     * back for a moment (a fingerprint prompt, a picker App Lock opened) doesn't count.
+     */
+    private fun isLockNoLongerNeeded(packageName: String): Boolean =
+        !config.isLocked(packageName) ||
+                (TrustedNetworkMonitor.isTrusted() && !appLockRepository.policyFor(packageName).requireBoth)
 
     private fun relock(packageName: String) {
         AppLockManager.reportBiometricAuthFinished()
@@ -601,15 +640,18 @@ class AppLockAccessibilityService : AccessibilityService() {
         val snapshot = visibleWindows()
         val onScreen = packageName == lastForegroundPackage ||
                 packageName in snapshot.appPackages ||
-                packageName in snapshot.floatingPackages
+                packageName in snapshot.floatingPackages ||
+                (packageName == overlayPackage && lockCoversApp && isDialogOverHiddenApps(snapshot))
         if (onScreen) {
             exitedPackages.remove(packageName)
             if (!maybeLock(packageName)) {
                 AppLockManager.isLockScreenShown.set(false)
             }
-        } else {
+        } else if (overlayPackage == packageName) {
             dismissOverlay()
         }
+        // Otherwise the lock on screen belongs to another app: a late answer for this one
+        // must not take it down.
     }
 
     private fun showLockScreenOverlay(packageName: String) {
@@ -628,6 +670,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (current != packageName) {
             leavingSince = 0L
             lockRaisedAt = SystemClock.uptimeMillis()
+            lockCoversApp = packageName == lastForegroundPackage
         }
         AppLockManager.isLockScreenShown.set(true)
         manager.showOverlay(
@@ -958,7 +1001,9 @@ class AppLockAccessibilityService : AccessibilityService() {
             if (handleDeviceLocked()) return
 
             val overlay = overlayPackage
-            if (overlay != null && AppLockManager.isAppTemporarilyUnlocked(overlay)) {
+            if (overlay != null &&
+                (AppLockManager.isAppTemporarilyUnlocked(overlay) || isLockNoLongerNeeded(overlay))
+            ) {
                 dismissOverlay()
             }
 
@@ -998,7 +1043,9 @@ class AppLockAccessibilityService : AccessibilityService() {
             val foreground = lastForegroundPackage
             val inExcludedApp = foreground in appLockRepository.getTriggerExcludedApps() &&
                     foreground in snapshot.appPackages
-            if (!inExcludedApp) {
+            // Under another app's dialog the apps below aren't listed, yet nobody left them.
+            val overDialog = isDialogOverHiddenApps(snapshot)
+            if (!inExcludedApp && !overDialog) {
                 RelockRules.sessionsToEnd(
                     AppLockManager.unlockedAppsSnapshot(),
                     snapshot.appPackages,
@@ -1009,7 +1056,8 @@ class AppLockAccessibilityService : AccessibilityService() {
             }
 
             val currentOverlay = overlayPackage
-            if (currentOverlay != null &&
+            if (currentOverlay != null && currentOverlay in snapshot.appPackages) lockCoversApp = true
+            if (currentOverlay != null && !(overDialog && lockCoversApp) &&
                 currentOverlay !in snapshot.appPackages &&
                 currentOverlay !in snapshot.floatingPackages
             ) {
@@ -1030,6 +1078,7 @@ class AppLockAccessibilityService : AccessibilityService() {
                 for (pkg in snapshot.appPackages) {
                     if (pkg == packageName || isIgnoredPackage(pkg) || pkg in exitedPackages) continue
                     if (maybeLock(pkg)) {
+                        lockCoversApp = true
                         locked = true
                         break
                     }
@@ -1052,8 +1101,30 @@ class AppLockAccessibilityService : AccessibilityService() {
     private class WindowSnapshot(
         val appPackages: List<String>,
         val floatingPackages: Set<String>,
-        val complete: Boolean
+        val complete: Boolean,
+        /** Package of the app window in front when it is a dialog that hides the apps below from the list. */
+        val dialogOnTop: String? = null
     )
+
+    /**
+     * Whether another app's dialog is in front, so that the apps below are still on screen
+     * although they aren't listed (see [WindowCoverage]). The launcher and Recents never count:
+     * once they are up the app is gone.
+     */
+    private fun isDialogOverHiddenApps(snapshot: WindowSnapshot): Boolean {
+        val top = snapshot.dialogOnTop ?: return false
+        return top != packageName && top !in recentsHosts()
+    }
+
+    private val windowBounds = Rect()
+    private val displaySize = Point()
+
+    @Suppress("DEPRECATION")
+    private fun readDisplaySize(): Point {
+        displaySize.set(0, 0)
+        getSystemService<DisplayManager>()?.getDisplay(Display.DEFAULT_DISPLAY)?.getRealSize(displaySize)
+        return displaySize
+    }
 
     private fun visibleWindows(): WindowSnapshot {
         return try {
@@ -1063,12 +1134,21 @@ class AppLockAccessibilityService : AccessibilityService() {
             var sawApplication = false
             val overlay = hostedOverlay
             var sawOverlayWindow = false
+            val appBounds = ArrayList<WindowCoverage.Bounds>()
+            var frontAppPackage: String? = null
             val windowList = windows
             for (window in windowList) {
                 when (window.type) {
                     AccessibilityWindowInfo.TYPE_APPLICATION -> {
-                        sawApplication = true
                         val pkg = window.root?.packageName?.toString()
+                        if (!sawApplication) frontAppPackage = pkg
+                        sawApplication = true
+                        window.getBoundsInScreen(windowBounds)
+                        appBounds.add(
+                            WindowCoverage.Bounds(
+                                windowBounds.left, windowBounds.top, windowBounds.right, windowBounds.bottom
+                            )
+                        )
                         if (pkg == null) {
                             complete = false
                         } else if (pkg !in appPackages) {
@@ -1114,7 +1194,11 @@ class AppLockAccessibilityService : AccessibilityService() {
             } else {
                 quickSettingsProbe.invalidate()
             }
-            WindowSnapshot(appPackages, floating, complete && sawApplication)
+            val dialogOnTop = frontAppPackage?.takeIf {
+                val display = readDisplaySize()
+                WindowCoverage.frontWindowHidesOthers(appBounds, display.x, display.y)
+            }
+            WindowSnapshot(appPackages, floating, complete && sawApplication, dialogOnTop)
         } catch (e: Exception) {
             logError("Error reading windows", e)
             WindowSnapshot(emptyList(), emptySet(), false)
@@ -1136,15 +1220,30 @@ class AppLockAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /** System windows that sit on top of an app without the user leaving it (see [RelockRules]). */
-    private fun isTransientWindow(packageName: String): Boolean =
-        RelockRules.isTransientSystemPackage(packageName, keyboardPackages)
+    /**
+     * System windows that sit on top of an app without the user leaving it (see [RelockRules]).
+     * A keyboard only becomes the foreground app with a screen of its own (see
+     * [isLockedKeyboardScreen]), and then the user did leave the app before it.
+     */
+    private fun isTransientWindow(packageName: String): Boolean = RelockRules.isTransientSystemPackage(
+        packageName,
+        if (packageName == lastForegroundPackage) emptySet() else keyboardPackages
+    )
 
     private fun isIgnoredPackage(packageName: String): Boolean {
         return packageName == this.packageName ||
                 packageName in keyboardPackages ||
                 packageName in EXCLUDED_APPS
     }
+
+    /**
+     * Whether a locked app that also has a keyboard switched on opened a screen of its own. Only
+     * the event of the new window tells: in the window list a popup or dialog of the keyboard looks
+     * like an app window too, and locking that would cover the app the user is typing in.
+     */
+    private fun isLockedKeyboardScreen(event: AccessibilityEvent, packageName: String): Boolean =
+        packageName in keyboardPackages && packageName !in EXCLUDED_APPS && config.isLocked(packageName) &&
+                isHostActivity(packageName, event.className?.toString())
 
     /** Selected, or standing in while the selected backend can't lock (see [ProtectionWatchdog]). */
     private fun shouldAccessibilityHandleLocking(): Boolean =

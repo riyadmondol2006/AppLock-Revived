@@ -1,5 +1,6 @@
 package dev.riyadm.applock.services
 
+import android.os.SystemClock
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -22,7 +23,7 @@ class AppLockManagerRelockTest {
     @Test
     fun appInUse_staysUnlockedLongAfterItsDuration() {
         AppLockManager.unlockApp(app)
-        val later = System.currentTimeMillis() + 30 * minute
+        val later = SystemClock.elapsedRealtime() + 30 * minute
         assertThat(AppLockManager.isWithinUnlockDuration(app, 1, later)).isTrue()
     }
 
@@ -30,7 +31,7 @@ class AppLockManagerRelockTest {
     fun countdownRunsFromTheExit() {
         AppLockManager.unlockApp(app)
         AppLockManager.revokeTemporaryUnlock(app)
-        val leftAt = System.currentTimeMillis()
+        val leftAt = SystemClock.elapsedRealtime()
         assertThat(AppLockManager.isWithinUnlockDuration(app, 1, leftAt + 30_000L)).isTrue()
         assertThat(AppLockManager.isWithinUnlockDuration(app, 1, leftAt + 2 * minute)).isFalse()
     }
@@ -39,7 +40,7 @@ class AppLockManagerRelockTest {
     fun resumingWithinTheWindow_restoresTheSession() {
         AppLockManager.unlockApp(app)
         AppLockManager.revokeTemporaryUnlock(app)
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         assertThat(AppLockManager.resumeIfWithinUnlockDuration(app, 5, now + minute)).isTrue()
         assertThat(AppLockManager.isAppTemporarilyUnlocked(app)).isTrue()
     }
@@ -48,7 +49,7 @@ class AppLockManagerRelockTest {
     fun immediately_requiresAuthOnceTheGraceIsOver() {
         AppLockManager.unlockApp(app)
         AppLockManager.revokeTemporaryUnlock(app)
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         // Bouncing back right after the unlock (trampoline / second task) is let through...
         assertThat(AppLockManager.resumeIfWithinUnlockDuration(app, 0, now)).isTrue()
         AppLockManager.revokeTemporaryUnlock(app)
@@ -63,7 +64,7 @@ class AppLockManagerRelockTest {
     fun screenOff_forgetsEverything_evenUntilScreenOff() {
         AppLockManager.unlockApp(app)
         AppLockManager.onScreenOff()
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         assertThat(
             AppLockManager.isWithinUnlockDuration(app, AppLockConstants.UNLOCK_UNTIL_SCREEN_OFF_MINUTES, now)
         ).isFalse()
@@ -73,7 +74,7 @@ class AppLockManagerRelockTest {
     fun untilScreenOff_survivesLeaving() {
         AppLockManager.unlockApp(app)
         AppLockManager.clearTemporarilyUnlockedApp()
-        val later = System.currentTimeMillis() + 120 * minute
+        val later = SystemClock.elapsedRealtime() + 120 * minute
         assertThat(
             AppLockManager.resumeIfWithinUnlockDuration(app, AppLockConstants.UNLOCK_UNTIL_SCREEN_OFF_MINUTES, later)
         ).isTrue()

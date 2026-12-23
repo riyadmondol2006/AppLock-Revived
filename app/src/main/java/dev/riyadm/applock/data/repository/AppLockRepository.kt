@@ -1,6 +1,8 @@
 package dev.riyadm.applock.data.repository
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import dev.riyadm.applock.core.pause.PauseWindow
 import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.systemlock.SystemComponents
@@ -26,7 +28,8 @@ class AppLockRepository(private val context: Context) {
     val appPolicies = AppPolicyRepository(
         context,
         globalBiometricEnabled = ::isBiometricAuthEnabled,
-        globalAutoPrompt = ::isBiometricAutoPromptEnabled
+        globalAutoPrompt = ::isBiometricAutoPromptEnabled,
+        profileLevel = profiles::activeSecurityLevel
     )
 
     fun getLockedApps(): Set<String> = lockedAppsRepository.getLockedApps()
@@ -64,13 +67,17 @@ class AppLockRepository(private val context: Context) {
 
     fun getPassword(): String? = preferencesRepository.getPassword()
     fun setPassword(password: String) = preferencesRepository.setPassword(password)
+
+    /** False during a lockout even for the right credential, whatever the calling screen checks. */
     fun validatePassword(inputPassword: String): Boolean =
-        preferencesRepository.validatePassword(inputPassword)
+        getRemainingLockoutMs() <= 0L && preferencesRepository.validatePassword(inputPassword)
 
     fun getPattern(): String? = preferencesRepository.getPattern()
     fun setPattern(pattern: String) = preferencesRepository.setPattern(pattern)
+
+    /** See [validatePassword]. */
     fun validatePattern(inputPattern: String): Boolean =
-        preferencesRepository.validatePattern(inputPattern)
+        getRemainingLockoutMs() <= 0L && preferencesRepository.validatePattern(inputPattern)
 
     // Recovery code for a forgotten credential
     fun hasRecoveryCode(): Boolean = preferencesRepository.hasRecoveryCode()
@@ -238,6 +245,24 @@ class AppLockRepository(private val context: Context) {
 
     fun getRemainingLockoutMs(): Long = preferencesRepository.getRemainingLockoutMs()
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val lockoutCheck: Runnable = Runnable { forgetLockoutWhenOver() }
+
+    /**
+     * Reads the lockout again when it ends, which clears it. One that nobody looked at after its
+     * end would still be stored at the next reboot and then run once more in full.
+     */
+    private fun forgetLockoutWhenOver() {
+        mainHandler.removeCallbacks(lockoutCheck)
+        val remaining = getRemainingLockoutMs()
+        if (remaining > 0L) mainHandler.postDelayed(lockoutCheck, remaining)
+    }
+
+    /** For app start: the process may have ended before a lockout did. Off the startup path. */
+    fun forgetOldLockoutSoon() {
+        mainHandler.post(lockoutCheck)
+    }
+
     /**
      * Single entry point for lock screens to report the outcome of a credential attempt.
      * Handles lockout bookkeeping and the unlock history.
@@ -257,7 +282,9 @@ class AppLockRepository(private val context: Context) {
             // The system biometric prompt has its own throttling
             0L
         } else {
-            preferencesRepository.registerFailedAttempt()
+            val until = preferencesRepository.registerFailedAttempt()
+            if (until > 0L) forgetLockoutWhenOver()
+            until
         }
     }
 

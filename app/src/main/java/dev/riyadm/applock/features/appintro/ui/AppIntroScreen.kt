@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -220,7 +221,8 @@ fun AppIntroScreen(navController: NavController) {
     val context = LocalContext.current
     val haptics = rememberAppHaptics()
 
-    var selectedMethod by remember { mutableStateOf(AppUsageMethod.ACCESSIBILITY) }
+    // Saved like the pager position: the pages after the choice depend on it.
+    var selectedMethod by rememberSaveable { mutableStateOf(AppUsageMethod.ACCESSIBILITY) }
     var overlayPermissionGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var batteryOptimizationIgnored by remember { mutableStateOf(context.isIgnoringBatteryOptimizations()) }
     var notificationPermissionGranted by remember { mutableStateOf(context.areNotificationsAllowed()) }

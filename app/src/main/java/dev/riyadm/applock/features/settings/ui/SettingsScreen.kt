@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -81,7 +82,6 @@ import dev.riyadm.applock.ui.icons.BrightnessHigh
 import dev.riyadm.applock.ui.icons.Fingerprint
 import dev.riyadm.applock.ui.icons.FingerprintOff
 import dev.riyadm.applock.ui.icons.Timer
-import dev.riyadm.applock.ui.theme.AppearanceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,8 +200,8 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
                 SecuritySection(
                     state = c.state,
                     overridingProfile = c.overridingProfile,
-                    onChangeCredential = { c.navController.navigate(Screen.ChangePassword.route) },
-                    onRecoveryCode = { c.navController.navigate(Screen.RecoveryCode.route) },
+                    onChangeCredential = dropUnlessResumed { c.navController.navigate(Screen.ChangePassword.route) },
+                    onRecoveryCode = dropUnlessResumed { c.navController.navigate(Screen.RecoveryCode.route) },
                     onUnlockDurationClick = c.onUnlockDurationClick
                 )
             }
@@ -232,17 +232,17 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
             item(key = "privacy", contentType = "section") {
                 PrivacySection(
                     state = c.state,
-                    onViewHistory = { c.navController.navigate(Screen.UnlockHistory.route) }
+                    onViewHistory = dropUnlessResumed { c.navController.navigate(Screen.UnlockHistory.route) }
                 )
             }
             item(key = "recents", contentType = "section") { RecentsSection(c.repository) }
             item(key = "hide_notifications", contentType = "section") {
                 HideNotificationsSection(
-                    onOpenPerApp = { c.navController.navigate(Screen.HideNotificationsApps.route) }
+                    onOpenPerApp = dropUnlessResumed { c.navController.navigate(Screen.HideNotificationsApps.route) }
                 )
             }
             item(key = "intruder", contentType = "section") {
-                IntruderSection(onViewPhotos = { c.navController.navigate(Screen.IntruderPhotos.route) })
+                IntruderSection(onViewPhotos = dropUnlessResumed { c.navController.navigate(Screen.IntruderPhotos.route) })
             }
         }
 
@@ -274,6 +274,17 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
     }
 }
 
+private val ImportResultSaver = listSaver<BackupRepository.ImportResult?, Int>(
+    save = { result ->
+        if (result == null) emptyList()
+        else listOf(result.lockedApps, result.settings, result.profiles, result.securityLevels, result.relockRules)
+    },
+    restore = { saved ->
+        if (saved.size < 5) null
+        else BackupRepository.ImportResult(saved[0], saved[1], saved[2], saved[3], saved[4])
+    }
+)
+
 /** One category page of the settings hub. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -297,7 +308,10 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showDeviceAdminDialog by remember { mutableStateOf(false) }
     var showAccessibilityDialog by remember { mutableStateOf(false) }
-    var restoreResult by remember { mutableStateOf<BackupRepository.ImportResult?>(null) }
+    // Saved: the import usually ends under the lock screen that comes up after the file picker.
+    var restoreResult by rememberSaveable(stateSaver = ImportResultSaver) {
+        mutableStateOf<BackupRepository.ImportResult?>(null)
+    }
     // The user asked for anti-uninstall but still had to grant permissions in other screens
     var pendingAntiUninstall by rememberSaveable { mutableStateOf(false) }
     // Device admin can be granted or removed outside the app; re-read on every resume.
@@ -337,7 +351,18 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
                 context.getString(R.string.main_screen_device_admin_explanation)
             )
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            // Some ROMs have no "activate device admin" screen; the list of device admin apps is
+            // reached from the security settings.
+            LogUtils.e("SettingsScreen", "Unable to open the device admin screen", e)
+            try {
+                context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+            } catch (_: Exception) {
+                pendingAntiUninstall = false
+            }
+        }
     }
 
     // Anti-uninstall is already off, so no credential is needed to drop the leftover admin.
@@ -454,8 +479,7 @@ fun SettingsCategoryScreen(navController: NavController, category: SettingsCateg
         deviceAdminActive = deviceAdminActive && !pendingAntiUninstall,
         onRemoveDeviceAdmin = ::removeDeviceAdmin,
         onImported = { result ->
-            AppearanceSettings.load(repository)
-            applyBackend(context, repository, repository.getBackendImplementation())
+            // The imported settings are already applied (see BackupViewModel).
             reloadKey++
             restoreResult = result
         }

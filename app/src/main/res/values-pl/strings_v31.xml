@@ -371,6 +371,8 @@
     <string name="policy_sheet_section_profiles">Zablokowane w profilach</string>
     <string name="policy_level_default">Domyślny</string>
     <string name="policy_level_default_desc">Zgodnie z ustawieniami biometrii</string>
+    <string name="policy_level_default_profile_desc">Z aktywnego profilu: %1$s</string>
+    <string name="profiles_method_sheet_desc">Sposób odblokowywania aplikacji, gdy ten profil jest aktywny, także samego App Lock. Aplikacja z własną metodą odblokowania ją zachowuje.</string>
     <string name="policy_level_biometric">Tylko biometria</string>
     <string name="policy_level_biometric_desc">Odcisk palca lub twarz. Jeśli biometria jest niedostępna, używany jest PIN, wzór lub hasło</string>
     <string name="policy_level_credential">Tylko PIN, wzór lub hasło</string>

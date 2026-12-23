@@ -39,8 +39,8 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.riyadm.applock.core.utils.appLockRepository
+import dev.riyadm.applock.data.repository.AppLockPolicy
 import dev.riyadm.applock.features.lockscreen.domain.PolicyUnlockGate
-import dev.riyadm.applock.features.lockscreen.domain.resolvedLockPolicy
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.ui.theme.AppLockTheme
 import java.lang.ref.WeakReference
@@ -63,6 +63,8 @@ class LockScreenOverlayManager(private val context: Context) :
         val onUnlock: () -> Unit,
         val onExit: () -> Unit,
         val gate: PolicyUnlockGate,
+        /** The policy as set, before [gate] adjusted it to the biometrics at hand. */
+        val configuredPolicy: AppLockPolicy,
     )
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
@@ -91,7 +93,10 @@ class LockScreenOverlayManager(private val context: Context) :
 
     private val biometricWatchdog = Runnable {
         // The biometric activity never came up: forget the attempt, the overlay is still visible.
-        if (biometricToken != 0L && !hiddenForBiometric) endBiometric()
+        if (biometricToken != 0L && !hiddenForBiometric) {
+            endBiometric()
+            refreshPolicy()
+        }
     }
 
     val isShowing: Boolean get() = rootView != null
@@ -221,8 +226,27 @@ class LockScreenOverlayManager(private val context: Context) :
             val label = context.loadAppLabel(packageName)
             mainHandler.post { if (session?.token == token) appName = label }
         }
-        val gate = PolicyUnlockGate(context.resolvedLockPolicy(packageName))
-        return Session(packageName, token, onUnlock, onExit, gate)
+        val configuredPolicy = repository.policyFor(packageName)
+        val gate = PolicyUnlockGate(configuredPolicy.resolve(biometricAvailable = context.canUseBiometrics()))
+        return Session(packageName, token, onUnlock, onExit, gate, configuredPolicy)
+    }
+
+    /**
+     * Starts the lock over when its app is to be unlocked in another way now, because the profile
+     * was switched. Returns whether it did. Main thread.
+     *
+     * A fingerprint prompt that is up ends first: its answer follows the old rules, so
+     * [onBiometricResult] asks here before it counts.
+     */
+    fun refreshPolicy(): Boolean {
+        val current = session ?: return false
+        if (leaving || rootView == null || biometricToken != 0L) return false
+        val configuredPolicy = repository.policyFor(current.packageName)
+        if (configuredPolicy == current.configuredPolicy) return false
+        if (configuredPolicy.resolve(biometricAvailable = context.canUseBiometrics()) == current.gate.policy) return false
+        session = newSession(current.packageName, current.onUnlock, current.onExit)
+        maybeAutoPromptBiometric()
+        return true
     }
 
     private fun createLayoutParams() = WindowManager.LayoutParams(
@@ -314,6 +338,7 @@ class LockScreenOverlayManager(private val context: Context) :
         endBiometric()
         val current = session ?: return false
         if (current.token != token) return false
+        if (refreshPolicy()) return true
         if (success) {
             // Two-step keeps the overlay up and asks for the credential next.
             if (current.gate.onBiometricSucceeded(repository, current.packageName)) unlock(token)
@@ -492,6 +517,9 @@ class LockScreenOverlayManager(private val context: Context) :
         /** Called by [TransparentBiometricActivity] on the main thread. */
         internal fun dispatchBiometricReady(token: Long): Boolean =
             activeManager?.get()?.onBiometricHostReady(token) == true
+
+        /** The package the lock on screen is for, or null when none is up. Main thread. */
+        internal fun lockedPackageOnScreen(): String? = activeManager?.get()?.session?.packageName
 
         /** Returns false when no overlay session owns this prompt any more. */
         internal fun dispatchBiometricResult(token: Long, success: Boolean, errorCode: Int = 0): Boolean =

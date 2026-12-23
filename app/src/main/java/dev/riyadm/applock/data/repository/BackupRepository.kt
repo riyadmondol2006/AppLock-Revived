@@ -165,7 +165,8 @@ class BackupRepository(
             customName = (json.opt(FIELD_PROFILE_NAME) as? String)
                 ?.trim()?.take(LockProfilesRepository.MAX_NAME_LENGTH)?.ifBlank { null },
             lockedApps = apps,
-            unlockDurationMinutes = json.opt(FIELD_PROFILE_UNLOCK).toNonNegativeInt()
+            unlockDurationMinutes = json.opt(FIELD_PROFILE_UNLOCK).toNonNegativeInt(),
+            securityLevel = SecurityLevel.fromName(json.opt(FIELD_PROFILE_SECURITY) as? String)
         )
     }
 
@@ -232,6 +233,9 @@ class BackupRepository(
                 .put(FIELD_PROFILE_APPS, JSONArray(profile.lockedApps.sorted()))
             profile.customName?.let { json.put(FIELD_PROFILE_NAME, it) }
             profile.unlockDurationMinutes?.let { json.put(FIELD_PROFILE_UNLOCK, it) }
+            if (profile.securityLevel != SecurityLevel.DEFAULT) {
+                json.put(FIELD_PROFILE_SECURITY, profile.securityLevel.name)
+            }
             items.put(json)
         }
         return JSONObject()
@@ -295,6 +299,7 @@ class BackupRepository(
         private const val FIELD_PROFILE_NAME = "name"
         private const val FIELD_PROFILE_APPS = "apps"
         private const val FIELD_PROFILE_UNLOCK = "unlockMinutes"
+        private const val FIELD_PROFILE_SECURITY = "securityLevel"
         private const val FIELD_SECURITY_LEVELS = "appSecurityLevels"
         private const val FIELD_RELOCK_RULES = "appRelockRules"
         private const val MAX_PROFILES = 64

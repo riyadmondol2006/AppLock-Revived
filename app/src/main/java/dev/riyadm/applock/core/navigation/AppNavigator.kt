@@ -4,9 +4,14 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +20,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -23,10 +32,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import dev.riyadm.applock.AppLockApplication
 import dev.riyadm.applock.R
+import dev.riyadm.applock.core.schedule.ScheduleProfileSwitcher
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
-import dev.riyadm.applock.data.repository.PreferencesRepository
+import dev.riyadm.applock.data.repository.LockProfilesState
 import dev.riyadm.applock.features.antiuninstall.ui.AntiUninstallScreen
 import dev.riyadm.applock.features.appintro.ui.AppIntroScreen
 import dev.riyadm.applock.features.applist.ui.MainScreen
@@ -53,18 +63,21 @@ import dev.riyadm.applock.features.settings.ui.TrustedNetworksScreen
 import dev.riyadm.applock.features.triggerexclusions.ui.TriggerExclusionsScreen
 import dev.riyadm.applock.ui.components.SecureWindowEffect
 import dev.riyadm.applock.ui.motion.ExpressiveMotion
+import kotlinx.coroutines.delay
 
+/** @param inAppLock opened here once the user has authenticated or set a new credential */
 @Composable
-fun AppNavHost(navController: NavHostController, startDestination: String) {
+fun AppNavHost(navController: NavHostController, startDestination: String, inAppLock: InAppLock) {
     val application = LocalContext.current.applicationContext as AppLockApplication
 
+    // The lock doesn't slide in: the page it protects would stay in view beside it meanwhile.
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = ExpressiveMotion.enter,
-        exitTransition = ExpressiveMotion.exit,
-        popEnterTransition = ExpressiveMotion.popEnter,
-        popExitTransition = ExpressiveMotion.popExit,
+        enterTransition = { if (isLockComingUp) EnterTransition.None else ExpressiveMotion.enter(this) },
+        exitTransition = { if (isLockComingUp) ExitTransition.None else ExpressiveMotion.exit(this) },
+        popEnterTransition = { if (isLockComingUp) EnterTransition.None else ExpressiveMotion.popEnter(this) },
+        popExitTransition = { if (isLockComingUp) ExitTransition.None else ExpressiveMotion.popExit(this) },
     ) {
         composable(Screen.AppIntro.route) {
             AppIntroScreen(navController)
@@ -75,17 +88,13 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         }
 
         composable(Screen.ChangePassword.route) {
-            when (application.appLockRepository.getLockType()) {
-                PreferencesRepository.LOCK_TYPE_PATTERN -> {
-                    PatternSetPasswordScreen(navController, false)
-                }
-                PreferencesRepository.LOCK_TYPE_PASSWORD -> {
-                    AlphanumericSetPasswordScreen(navController, false)
-                }
-                else -> {
-                    SetPasswordScreen(navController, isFirstTimeSetup = false)
-                }
-            }
+            // One call for every lock type: the type can change while the screen is open, and with
+            // a call for each the screen would start over then.
+            CredentialSetupScreen(
+                navController = navController,
+                isFirstTimeSetup = false,
+                initialKind = LockKind.fromPref(application.appLockRepository.getLockType())
+            )
         }
 
         composable(Screen.SetPasswordPattern.route) {
@@ -101,7 +110,7 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         }
 
         composable(Screen.PasswordOverlay.route) {
-            InAppLockScreen(navController)
+            InAppLockScreen(navController, inAppLock)
         }
 
         composable(Screen.Settings.route) {
@@ -157,9 +166,13 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             RecoveryEntryScreen(
                 navController = navController,
                 onRecovered = {
-                    // Back from the reset screen returns to the lock screen, never past it.
-                    navController.navigate(Screen.ResetCredential.route) {
-                        popUpTo(Screen.RecoverCredential.route) { inclusive = true }
+                    // The code may still be checked when the user has already gone back.
+                    if (navController.currentDestination?.route == Screen.RecoverCredential.route) {
+                        inAppLock.allowReset()
+                        // Back from the reset screen returns to the lock screen, never past it.
+                        navController.navigate(Screen.ResetCredential.route) {
+                            popUpTo(Screen.RecoverCredential.route) { inclusive = true }
+                        }
                     }
                 }
             )
@@ -170,7 +183,8 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 navController = navController,
                 isFirstTimeSetup = false,
                 initialKind = LockKind.fromPref(application.appLockRepository.getLockType()),
-                recovery = true
+                recovery = true,
+                onRecoveryDone = inAppLock::unlock
             )
         }
 
@@ -179,6 +193,9 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         }
     }
 }
+
+private val AnimatedContentTransitionScope<NavBackStackEntry>.isLockComingUp: Boolean
+    get() = targetState.destination.route == Screen.PasswordOverlay.route
 
 fun NavController.finishPasswordSetup(isFirstTimeSetup: Boolean) {
     if (isFirstTimeSetup) {
@@ -199,15 +216,64 @@ fun NavController.finishPasswordSetup(isFirstTimeSetup: Boolean) {
 }
 
 @Composable
-private fun InAppLockScreen(navController: NavHostController) {
+private fun InAppLockScreen(navController: NavHostController, inAppLock: InAppLock) {
     val activity = LocalActivity.current as FragmentActivity
     val repository = remember { activity.appLockRepository() }
+
+    // Back on the lock screen leaves the app; it must never pop to the protected screens.
+    BackHandler { activity.finish() }
+
+    SecureWindowEffect()
+
+    // A schedule or a network can switch the profile while the lock is up, and with it how App
+    // Lock is unlocked. The lock starts over then: with a new gate, and nothing entered so far.
+    val profiles by repository.profiles.state.collectAsStateWithLifecycle()
+    val unlockMethod = profiles.unlockMethod
+    val firstUnlockMethod = remember { unlockMethod }
+    key(unlockMethod) {
+        InAppLockContent(
+            activity = activity,
+            repository = repository,
+            navController = navController,
+            inAppLock = inAppLock,
+            unlockMethod = unlockMethod,
+            replacesOther = unlockMethod != firstUnlockMethod
+        )
+    }
+}
+
+/** What decides how App Lock itself is unlocked. */
+private val LockProfilesState.unlockMethod: String
+    get() = "${active.id}/${active.securityLevel.name}"
+
+/**
+ * The lock screen for one [unlockMethod].
+ *
+ * @param replacesOther the profile was switched while the lock was already up
+ */
+@Composable
+private fun InAppLockContent(
+    activity: FragmentActivity,
+    repository: AppLockRepository,
+    navController: NavHostController,
+    inAppLock: InAppLock,
+    unlockMethod: String,
+    replacesOther: Boolean
+) {
     val gate = remember { PolicyUnlockGate(activity.resolvedLockPolicy(activity.packageName)) }
     val biometricUsable = gate.policy.allowBiometric
     var autoPrompted by rememberSaveable { mutableStateOf(false) }
-    val onSuccess = remember(navController) { { handleAuthenticationSuccess(navController) } }
+    // Asked for every result, straight from the repository: a prompt outlives this screen, and
+    // the screen itself only hears of a switch with the next frame.
+    val isCurrent = remember { { repository.profiles.state.value.unlockMethod == unlockMethod } }
+    val onSuccess = remember(navController) {
+        { if (isCurrent()) handleAuthenticationSuccess(navController, inAppLock) }
+    }
+    val shownPrompt = remember { mutableStateOf<BiometricPrompt?>(null) }
     val onBiometric = remember(activity, gate) {
-        { showInAppBiometricPrompt(activity, repository, gate, onSuccess) }
+        {
+            shownPrompt.value = showInAppBiometricPrompt(activity, repository, gate, isCurrent, onSuccess)
+        }
     }
     // Only App Lock's own lock screen offers recovery; other apps' lock screens never do.
     val hasRecoveryCode = remember { repository.hasRecoveryCode() }
@@ -219,13 +285,19 @@ private fun InAppLockScreen(navController: NavHostController) {
         }
     }
 
-    // Back on the lock screen leaves the app; it must never pop to the protected screens.
-    BackHandler { activity.finish() }
+    DisposableEffect(Unit) {
+        // Only after a switch: a prompt stays up over a rotation.
+        onDispose { if (!isCurrent()) shownPrompt.value?.cancelAuthentication() }
+    }
 
-    SecureWindowEffect()
-
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
-        if (!autoPrompted && gate.shouldAutoPromptBiometric) {
+        if (autoPrompted || !gate.shouldAutoPromptBiometric) return@LaunchedEffect
+        // The system takes a moment to end the prompt of the old method, and would end a new one
+        // that is started before that along with it.
+        if (replacesOther) delay(PROMPT_SWITCH_DELAY_MS)
+        // Not while the app is in the background or the lock is still coming up.
+        lifecycleOwner.withResumed {
             autoPrompted = true
             onBiometric()
         }
@@ -244,14 +316,19 @@ private fun InAppLockScreen(navController: NavHostController) {
     )
 }
 
+/**
+ * Shows the fingerprint prompt for [gate]. Its result only counts while [isCurrent] holds.
+ * Returns the prompt, to cancel it, or null if none was shown.
+ */
 private fun showInAppBiometricPrompt(
     activity: FragmentActivity,
     repository: AppLockRepository,
     gate: PolicyUnlockGate,
+    isCurrent: () -> Boolean,
     onSuccess: () -> Unit
-) {
-    if (gate.isBiometricBlocked(repository.getRemainingLockoutMs())) return
-    try {
+): BiometricPrompt? {
+    if (gate.isBiometricBlocked(repository.getRemainingLockoutMs())) return null
+    return try {
         val biometricPrompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),
@@ -263,6 +340,7 @@ private fun showInAppBiometricPrompt(
 
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     LogUtils.d(TAG, "Biometric authentication succeeded")
+                    if (!isCurrent()) return
                     if (gate.onBiometricSucceeded(repository, activity.packageName)) onSuccess()
                 }
             }
@@ -274,14 +352,20 @@ private fun showInAppBiometricPrompt(
                 credentialFallback = !gate.policy.biometricFirst
             )
         )
+        biometricPrompt
     } catch (e: Exception) {
         Log.e(TAG, "Error during biometric authentication", e)
+        null
     }
 }
 
-private fun handleAuthenticationSuccess(navController: NavHostController) {
+private fun handleAuthenticationSuccess(navController: NavHostController, inAppLock: InAppLock) {
     // Biometric and credential success can race; only leave the lock screen once.
     if (navController.currentDestination?.route != Screen.PasswordOverlay.route) return
+    // Before leaving, or the lock would be put back over the next screen.
+    inAppLock.unlock()
+    // Whoever gets here may change the schedules, so a clock set by hand is theirs to trust.
+    ScheduleProfileSwitcher.trustClock(navController.context)
     if (navController.previousBackStackEntry != null) {
         navController.popBackStack()
     } else {
@@ -296,3 +380,6 @@ private fun navigateToMain(navController: NavHostController) {
 }
 
 private const val TAG = "AppNavHost"
+
+/** Pause between cancelling a fingerprint prompt and showing the next one. */
+private const val PROMPT_SWITCH_DELAY_MS = 600L

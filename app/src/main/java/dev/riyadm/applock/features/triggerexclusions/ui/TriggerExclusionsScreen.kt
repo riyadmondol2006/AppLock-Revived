@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import dev.riyadm.applock.R
@@ -44,7 +45,7 @@ fun TriggerExclusionsScreen(
         checkedSectionTitle = stringResource(R.string.trigger_exclusions_section_excluded),
         checkedThumbIcon = Icons.Rounded.Block,
         addPackageDescription = stringResource(R.string.trigger_exclusions_add_desc),
-        onBack = { navController.navigateUp() },
+        onBack = dropUnlessResumed { navController.navigateUp() },
         onToggle = viewModel::setExcluded,
         onAddPackage = viewModel::addManualPackage,
     ) {

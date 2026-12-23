@@ -145,6 +145,8 @@
     <string name="policy_sheet_section_profiles">مقفل في الملفات الشخصية</string>
     <string name="policy_level_default">افتراضي</string>
     <string name="policy_level_default_desc">اتبع إعدادات المصادقة البيومترية</string>
+    <string name="policy_level_default_profile_desc">من الملف الشخصي النشط: %1$s</string>
+    <string name="profiles_method_sheet_desc">كيفية فتح التطبيقات أثناء تفعيل هذا الملف الشخصي، بما في ذلك App Lock نفسه. يحتفظ التطبيق الذي له طريقة فتح خاصة به بطريقته.</string>
     <string name="policy_level_biometric">المصادقة البيومترية فقط</string>
     <string name="policy_level_biometric_desc">بصمة الإصبع أو فتح الوجه. يُستخدم رقم PIN أو النقش أو كلمة المرور إذا لم تكن المصادقة البيومترية متاحة</string>
     <string name="policy_level_credential">بيانات الاعتماد فقط</string>

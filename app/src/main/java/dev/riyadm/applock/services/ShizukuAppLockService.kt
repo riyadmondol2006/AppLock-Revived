@@ -24,6 +24,7 @@ import dev.riyadm.applock.services.keepalive.KeepAlivePolicy
 import dev.riyadm.applock.services.keepalive.KeepAliveProvider
 import dev.riyadm.applock.services.keepalive.ProcessHosts
 import dev.riyadm.applock.services.keepalive.ServiceKeeper
+import dev.riyadm.applock.services.tasks.TaskChangeEvents
 import dev.riyadm.applock.services.tasks.TaskLocker
 import dev.riyadm.applock.services.tasks.TaskMonitor
 import dev.riyadm.applock.services.tasks.VisibleTaskReader
@@ -43,7 +44,9 @@ class ShizukuAppLockService : Service() {
     private val taskLocker: TaskLocker by lazy {
         TaskLocker(this, appLockRepository, config) { taskMonitor?.checkIn(it) }
     }
+    @Volatile
     private var taskMonitor: TaskMonitor? = null
+    private val taskEvents by lazy { TaskChangeEvents(::shizukuActivityManager) { taskMonitor?.onTasksChanged() } }
     private val keeper: ServiceKeeper by lazy {
         ServiceKeeper(this, NOTIFICATION_ID) { createNotification(waitingForShizuku) }
     }
@@ -56,6 +59,8 @@ class ShizukuAppLockService : Service() {
         private const val TAG = "ShizukuAppLockService"
         private const val NOTIFICATION_ID = 112
         private const val CHANNEL_ID = "ShizukuAppLockServiceChannel"
+
+        /** [TaskChangeEvents] report an opened app at once; this is the safety net. */
         private const val POLL_INTERVAL_MS = 500L
         private const val PER_USER_RANGE = 100_000
 
@@ -229,9 +234,7 @@ class ShizukuAppLockService : Service() {
         if (!KeepAlivePolicy.canAvoidForeground(Build.VERSION.SDK_INT)) return
         if (ProcessHosts.Host.SHIZUKU in ProcessHosts.active == keep) return
         try {
-            val activityManager = IActivityManager.Stub.asInterface(
-                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity"))
-            )
+            val activityManager = shizukuActivityManager()
             val userId = Process.myUid() / PER_USER_RANGE
             if (keep) {
                 if (!KeepAliveProvider.hold(activityManager, packageName, userId, processToken)) return
@@ -244,6 +247,9 @@ class ShizukuAppLockService : Service() {
         }
     }
 
+    private fun shizukuActivityManager(): IActivityManager =
+        IActivityManager.Stub.asInterface(ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity")))
+
     private fun createTaskMonitor(): TaskMonitor {
         val tasks = VisibleTaskReader { name -> ShizukuBinderWrapper(SystemServiceHelper.getSystemService(name)) }
         return TaskMonitor(
@@ -253,6 +259,7 @@ class ShizukuAppLockService : Service() {
             // No Shizuku.pingBinder() per tick: with a dead binder this fails and returns nothing,
             // and the binder-dead listener stops monitoring.
             readTasks = { runCatching(tasks::read).getOrNull() },
+            onActiveChanged = taskEvents::watch,
             onPaused = taskLocker::reset,
             onVisibleTasks = taskLocker::onVisibleTasks
         )

@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import dev.riyadm.applock.core.systemlock.HostedPickerTracker
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.utils.LogUtils
@@ -24,6 +25,7 @@ object AppLockConstants {
     val EXCLUDED_APPS = setOf(
         "com.android.systemui",
         "com.android.intentresolver",
+        "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
         "android.uid.system:1000",
         "com.google.android.googlequicksearchbox",
@@ -56,6 +58,13 @@ fun Context.isServiceRunning(serviceClass: Class<*>): Boolean {
     return manager.getRunningServices(Int.MAX_VALUE)
         .any { serviceClass.name == it.service.className }
 }
+
+/**
+ * The clock of every unlock timer: relock windows, grace periods, stuck prompts. It keeps counting
+ * in deep sleep and nobody can set it. With the wall clock, setting the time back would bring an
+ * unlock window back that has already passed.
+ */
+internal fun lockClock(): Long = SystemClock.elapsedRealtime()
 
 object AppLockManager {
     private const val TAG = "AppLockManager"
@@ -91,13 +100,13 @@ object AppLockManager {
 
     fun setRecentlyLeftApp(packageName: String) {
         recentlyLeftApp = packageName
-        recentlyLeftTime = System.currentTimeMillis()
+        recentlyLeftTime = lockClock()
         LogUtils.d(TAG, "Left app $packageName at $recentlyLeftTime")
     }
 
     fun checkAndRestoreRecentlyLeftApp(packageName: String): Boolean {
         if (packageName == recentlyLeftApp && packageName.isNotEmpty()) {
-            val elapsed = System.currentTimeMillis() - recentlyLeftTime
+            val elapsed = lockClock() - recentlyLeftTime
             if (elapsed <= GRACE_PERIOD_MS) {
                 LogUtils.d(TAG, "Restoring unlock state for $packageName (elapsed: ${elapsed}ms)")
                 markUnlocked(packageName)
@@ -119,7 +128,7 @@ object AppLockManager {
     )
 
     fun unlockApp(packageName: String) {
-        val now = System.currentTimeMillis()
+        val now = lockClock()
         markUnlocked(packageName)
         timeline.onUnlocked(packageName, now)
         isLockScreenShown.set(false)
@@ -141,7 +150,7 @@ object AppLockManager {
      */
     fun allowHostedPicker(packageName: String): Boolean {
         if (!SystemComponents.isPickerPackage(packageName)) return false
-        if (!HostedPickerTracker.isHosted(System.currentTimeMillis())) return false
+        if (!HostedPickerTracker.isHosted(lockClock())) return false
         markUnlocked(packageName)
         LogUtils.d(TAG, "Not locking $packageName: it was opened by AppLock itself")
         return true
@@ -157,7 +166,7 @@ object AppLockManager {
     private const val STUCK_BIOMETRIC_MS = 60_000L
 
     fun reportBiometricAuthStarted() {
-        biometricStartedAt = System.currentTimeMillis()
+        biometricStartedAt = lockClock()
         currentBiometricState = BiometricState.AUTH_STARTED
     }
 
@@ -168,7 +177,7 @@ object AppLockManager {
     /** True while a biometric prompt is up; a prompt that never reported back is ignored after a minute. */
     fun isBiometricAuthInProgress(): Boolean {
         if (currentBiometricState != BiometricState.AUTH_STARTED) return false
-        if (System.currentTimeMillis() - biometricStartedAt > STUCK_BIOMETRIC_MS) {
+        if (lockClock() - biometricStartedAt > STUCK_BIOMETRIC_MS) {
             currentBiometricState = BiometricState.IDLE
             return false
         }
@@ -186,7 +195,7 @@ object AppLockManager {
      */
     fun revokeTemporaryUnlock(packageName: String) {
         if (unlockedApps.remove(packageName)) {
-            timeline.onLeft(packageName, System.currentTimeMillis())
+            timeline.onLeft(packageName, lockClock())
             LogUtils.d(TAG, "Revoked temporary unlock for $packageName")
         }
         if (temporarilyUnlockedApp == packageName) {
@@ -196,7 +205,7 @@ object AppLockManager {
 
     /** Ends every unlocked session (e.g. the home screen was reached); relock countdowns start now. */
     fun clearTemporarilyUnlockedApp() {
-        val now = System.currentTimeMillis()
+        val now = lockClock()
         unlockedApps.forEach { timeline.onLeft(it, now) }
         unlockedApps.clear()
         temporarilyUnlockedApp = ""
@@ -232,6 +241,9 @@ object AppLockManager {
         recentlyLeftTime = 0L
         LogUtils.d(TAG, "All apps locked on request")
         AppLockAccessibilityService.recheckForegroundApp()
+        // The app in front sends no new usage event, so this backend has to be told. Shizuku
+        // and root read the tasks on screen on every check and see it on their own.
+        UsageLockService.recheckForegroundApp()
         if (closeApps) dev.riyadm.applock.features.hardening.LockedAppCloser.onLockAllNow()
     }
 
@@ -262,7 +274,7 @@ object AppLockManager {
     }
 
     /** Called by polling backends right before launching the lock screen activity. */
-    fun markLockScreenRequested(now: Long = System.currentTimeMillis()) {
+    fun markLockScreenRequested(now: Long = lockClock()) {
         lockScreenRequestedAt.set(now)
         isLockScreenShown.set(true)
     }
@@ -277,7 +289,7 @@ object AppLockManager {
      */
     fun resetLockScreenFlagIfStuck(
         afterMs: Long = STUCK_LOCK_SCREEN_MS,
-        now: Long = System.currentTimeMillis(),
+        now: Long = lockClock(),
     ): Boolean {
         if (!isLockScreenShown.get() || isBiometricAuthInProgress()) return false
         val requestedAt = lockScreenRequestedAt.get()

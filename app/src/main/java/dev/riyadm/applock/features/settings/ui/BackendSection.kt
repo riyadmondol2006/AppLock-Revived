@@ -40,6 +40,7 @@ import dev.riyadm.applock.R
 import dev.riyadm.applock.core.utils.hasUsagePermission
 import dev.riyadm.applock.core.utils.isAccessibilityServiceEnabled
 import dev.riyadm.applock.core.utils.openAccessibilitySettings
+import dev.riyadm.applock.core.utils.openAppInfoSettings
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.BackendImplementation
 import dev.riyadm.applock.services.AppLockAccessibilityService
@@ -132,10 +133,16 @@ fun BackendSection(
                 if (context.hasUsagePermission()) {
                     apply(backend)
                 } else {
-                    context.startActivity(
-                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+                    // Some ROMs ship without the usage access screen.
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure { e ->
+                        Log.w(TAG, "No usage access settings screen", e)
+                        openAppInfoSettings(context)
+                    }
                     Toast.makeText(
                         context,
                         context.getString(R.string.settings_screen_usage_permission_toast),

@@ -11,6 +11,7 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.services.keepalive.KeepAliveSettings
 import dev.riyadm.applock.services.keepalive.ProcessHosts
+import dev.riyadm.applock.services.lockClock
 
 /**
  * Hides the notifications of locked apps. A listener cannot edit another app's notification, so
@@ -100,7 +101,7 @@ class LockedAppNotificationListener : NotificationListenerService() {
 
             val notification = sbn.notification
             val withinWindow = AppLockManager.isWithinUnlockDuration(
-                pkg, repo.getUnlockTimeDuration(), System.currentTimeMillis()
+                pkg, repo.getUnlockTimeDuration(pkg), lockClock()
             )
             val exempt = HideNotificationsPolicy.isExempt(notification.flags, notification.category)
             if (!HideNotificationsPolicy.shouldHide(enabled, packageName, pkg, locked, withinWindow, exempt)) return
@@ -124,7 +125,7 @@ class LockedAppNotificationListener : NotificationListenerService() {
             if (action == HideAction.HIDE_CONTENT) {
                 val alert = signals != null &&
                     HideNotificationsPolicy.wouldHaveAlerted(signals, seen) &&
-                    alertClock.tryAlert(pkg, System.currentTimeMillis())
+                    alertClock.tryAlert(pkg, lockClock())
                 HiddenNotificationPlaceholder.post(applicationContext, pkg, sbn.postTime, alert)
             }
         } catch (e: Exception) {

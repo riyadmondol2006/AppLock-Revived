@@ -228,6 +228,8 @@
     <string name="policy_level_credential_desc">Pedir siempre tu PIN, patrón o contraseña</string>
     <string name="policy_level_default">Predeterminado</string>
     <string name="policy_level_default_desc">Sigue los ajustes de biometría</string>
+    <string name="policy_level_default_profile_desc">Del perfil activo: %1$s</string>
+    <string name="profiles_method_sheet_desc">Cómo se desbloquean las aplicaciones mientras este perfil está activo, incluida App Lock. Una aplicación con su propio método de desbloqueo lo conserva.</string>
     <string name="policy_level_two_step">Dos pasos</string>
     <string name="policy_level_two_step_desc">Biometría y después tu PIN, patrón o contraseña. Se requieren ambos</string>
     <string name="policy_lock_biometric_required">Usa tu huella dactilar o tu rostro para desbloquear</string>

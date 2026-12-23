@@ -180,6 +180,10 @@ class TransparentBiometricActivity : FragmentActivity() {
         resultDelivered = true
         val handled = LockScreenOverlayManager.dispatchBiometricResult(token, success, errorCode)
         if (!handled) {
+            // The lock on screen now belongs to another app, which may have a prompt of its
+            // own running: this late answer has nothing to say about either.
+            val onScreen = LockScreenOverlayManager.lockedPackageOnScreen()
+            if (onScreen != null && onScreen != lockedPackage) return
             // The overlay that started this prompt is gone; let the service decide what to show.
             AppLockManager.reportBiometricAuthFinished()
             lockedPackage?.let(AppLockAccessibilityService::requestRelock)

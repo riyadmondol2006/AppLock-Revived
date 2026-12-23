@@ -107,6 +107,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import dev.riyadm.applock.R
@@ -329,13 +330,13 @@ fun MainScreen(
                     uiState.lockedCount,
                     uiState.lockedCount
                 ),
-                onOpenSettings = {
+                onOpenSettings = dropUnlessResumed {
                     navController.navigate(Screen.Settings.route) { launchSingleTop = true }
                 },
-                onOpenTriggerExclusions = {
+                onOpenTriggerExclusions = dropUnlessResumed {
                     navController.navigate(Screen.TriggerExclusions.route) { launchSingleTop = true }
                 },
-                onOpenAntiUninstall = {
+                onOpenAntiUninstall = dropUnlessResumed {
                     navController.navigate(Screen.AntiUninstall.route) { launchSingleTop = true }
                 },
                 showSystemApps = uiState.showSystemFilter,
@@ -422,7 +423,7 @@ fun MainScreen(
 
                 item(key = "recovery_prompt", contentType = "recovery_prompt") {
                     RecoveryCodePrompt(
-                        onCreate = {
+                        onCreate = dropUnlessResumed {
                             navController.navigate(Screen.RecoveryCode.route) { launchSingleTop = true }
                         },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -442,7 +443,7 @@ fun MainScreen(
                                 )
                             }
                         },
-                        onManage = {
+                        onManage = dropUnlessResumed {
                             navController.navigate(Screen.Profiles.route) { launchSingleTop = true }
                         },
                         onLockAllUserApps = {

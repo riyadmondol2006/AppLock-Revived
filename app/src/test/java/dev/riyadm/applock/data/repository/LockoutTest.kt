@@ -2,12 +2,16 @@ package dev.riyadm.applock.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Looper
 import com.google.common.truth.Truth.assertThat
+import dev.riyadm.applock.core.pause.PauseClock
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class LockoutTest {
@@ -184,5 +188,113 @@ class LockoutTest {
         val until = repo.registerFailedAttempt()
         assertThat(until).isGreaterThan(0L)
         assertThat(repo.getRemainingLockoutMs()).isAtMost(30_000L * 16)
+    }
+
+    // The clocks are replaced below: the wall clock can be set by the user, the elapsed clock can't.
+
+    private var now = PauseClock(wallMs = 1_700_000_000_000L, elapsedMs = 3_600_000L, bootCount = 4)
+
+    private fun clockedRepo() = PreferencesRepository(RuntimeEnvironment.getApplication()) { now }
+
+    private fun advance(ms: Long, wallShift: Long = 0L) {
+        now = PauseClock(now.wallMs + ms + wallShift, now.elapsedMs + ms, now.bootCount)
+    }
+
+    @Test
+    fun lockout_countsDownOnTheElapsedClock() {
+        val repo = clockedRepo()
+        repeat(5) { repo.registerFailedAttempt() }
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(30_000L)
+        advance(12_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(18_000L)
+        advance(18_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+        assertThat(repo.getLockoutUntil()).isEqualTo(0L)
+    }
+
+    @Test
+    fun settingTheClockForward_doesNotEndTheLockout() {
+        val repo = clockedRepo()
+        repeat(5) { repo.registerFailedAttempt() }
+        advance(1_000L, wallShift = 86_400_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(29_000L)
+    }
+
+    @Test
+    fun settingTheClockBack_doesNotStretchTheLockout() {
+        val repo = clockedRepo()
+        repeat(5) { repo.registerFailedAttempt() }
+        advance(1_000L, wallShift = -86_400_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(29_000L)
+        advance(29_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+    }
+
+    @Test
+    fun reboot_restartsTheLockoutOnceAndThenCountsDown() {
+        val repo = clockedRepo()
+        repeat(5) { repo.registerFailedAttempt() }
+        advance(20_000L)
+
+        // Rebooted with the clock set a day ahead.
+        now = PauseClock(now.wallMs + 86_400_000L, elapsedMs = 5_000L, bootCount = 5)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(30_000L)
+        advance(10_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(20_000L)
+        advance(20_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+    }
+
+    @Test
+    fun lockoutThatRanOut_isNotStartedAgainByAReboot() {
+        val repo = clockedRepo()
+        repeat(5) { repo.registerFailedAttempt() }
+        advance(30_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+
+        now = PauseClock(now.wallMs + 60_000L, elapsedMs = 5_000L, bootCount = 5)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+    }
+
+    @Test
+    fun lockoutFromAnOlderVersion_isCarriedOverToTheElapsedClock() {
+        val repo = clockedRepo()
+        lockPrefs.edit().putLong("lockout_until", now.wallMs + 20_000L).commit()
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(20_000L)
+
+        // From here on the wall clock no longer matters.
+        advance(5_000L, wallShift = 86_400_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(15_000L)
+        advance(15_000L, wallShift = -2 * 86_400_000L)
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+    }
+
+    @Test
+    fun expiredLockoutFromAnOlderVersion_isCleared() {
+        val repo = clockedRepo()
+        lockPrefs.edit().putLong("lockout_until", now.wallMs - 1L).commit()
+        assertThat(repo.getRemainingLockoutMs()).isEqualTo(0L)
+        assertThat(repo.getLockoutUntil()).isEqualTo(0L)
+    }
+
+    @Test
+    fun theRightCredentialIsRefusedDuringALockout_whateverTheScreenChecks() {
+        val app = AppLockRepository(RuntimeEnvironment.getApplication())
+        app.setPassword("2580")
+        app.setPattern("0,3,6,7")
+        assertThat(app.validatePassword("2580")).isTrue()
+        repeat(5) { app.recordUnlockAttempt("com.example", false, UnlockLogRepository.Method.PIN) }
+        assertThat(app.validatePassword("2580")).isFalse()
+        assertThat(app.validatePattern("0,3,6,7")).isFalse()
+    }
+
+    @Test
+    fun lockoutNobodyLooksAt_isClearedWhenItEnds() {
+        val app = AppLockRepository(RuntimeEnvironment.getApplication())
+        repeat(5) { app.recordUnlockAttempt("com.example", false, UnlockLogRepository.Method.PIN) }
+        assertThat(lockPrefs.getLong("lockout_until", 0L)).isGreaterThan(0L)
+
+        shadowOf(Looper.getMainLooper()).idleFor(31, TimeUnit.SECONDS)
+        assertThat(lockPrefs.getLong("lockout_until", 0L)).isEqualTo(0L)
     }
 }

@@ -1,6 +1,5 @@
 package dev.riyadm.applock.root
 
-import android.app.ActivityManager
 import android.app.IActivityManager
 import android.app.TaskStackListener
 import android.content.ComponentName
@@ -12,6 +11,7 @@ import dev.riyadm.applock.root.RootProtocol.Action
 import dev.riyadm.applock.root.RootProtocol.Command
 import dev.riyadm.applock.root.RootProtocol.Message
 import dev.riyadm.applock.services.keepalive.KeepAliveProvider
+import dev.riyadm.applock.services.tasks.TaskChangeListener
 import dev.riyadm.applock.services.tasks.VisibleTaskReader
 import java.io.FileDescriptor
 import java.io.FileOutputStream
@@ -171,14 +171,6 @@ private class RootHelper(private val out: OutputStream) {
 
     private companion object {
         const val SETTLE_MS = 150L
-    }
-}
-
-private class TaskChangeListener(private val onChange: () -> Unit) : TaskStackListener() {
-    override fun onTaskStackChanged() = onChange()
-    override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo?) = onChange()
-    override fun onTaskFocusChanged(taskId: Int, focused: Boolean) {
-        if (focused) onChange()
     }
 }
 

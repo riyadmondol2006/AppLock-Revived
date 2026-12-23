@@ -57,6 +57,7 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 - **Trusted Wi-Fi:** optionally skip the lock on networks you trust. Two-step apps and App Lock itself always lock,
   and everything re-locks the moment you leave the network
 - Four detection methods: Accessibility service, Usage stats, Shizuku, or **Root** (Magisk, KernelSU, APatch)
+- Unlock method per app or per profile: biometrics, only the PIN, pattern or password, or both
 - Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off
 - Lock newly installed apps automatically
 - "Lock all now" Quick Settings tile, and optionally close locked apps when the screen turns off
@@ -101,6 +102,43 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.4
+
+- **Unlock method per profile** (#13): choose for each lock profile whether its apps, and App Lock itself, open with
+  biometrics, only your PIN, pattern or password, or both. For example a Night profile that ignores your fingerprint,
+  or one for the train that never asks for the PIN. Profiles can switch on a schedule, and the method switches with
+  them. **Lock profiles → ⋮ → How to unlock**.
+- **Shizuku locks at once** (#12): it now hears from Android when an app opens instead of checking twice a second, so
+  the app isn't readable for up to half a second first.
+- **Changing the phone's clock no longer helps anyone in:**
+  - The wait after too many wrong attempts can't be skipped by setting the date (#15).
+  - An app whose relock time has passed doesn't open again when the clock is set back (#16).
+  - A date, time or time zone set by hand no longer brings the profile of other hours. Schedules go on in real time
+    until you unlock App Lock (#17).
+  - Setting the date ahead no longer deletes the unlock history and intruder photos.
+- **App Lock's own lock can't be tapped away:** right after reopening App Lock, a quick tap on Back could remove its
+  lock screen while it was still sliding in. It now covers the screen at once, and comes back over any page that would
+  get past it.
+- **Apps that come with a keyboard can be locked** (#14): only a keyboard that is switched on is off limits now.
+- **Password-protected backups can be restored again** (#12): the password dialog was lost behind App Lock's own lock
+  screen.
+- **Dialogs no longer remove the lock:** with the Accessibility method, a dialog of another app that opened over a
+  locked app (a permission request, for example) took the lock away, and the app could be seen behind it.
+- **Usage stats locks the app you are in:** "Lock all now", the end of a pause, leaving a trusted network and a profile
+  switch now lock the app on screen right away, not only the next one you open. Touching a locked app's notification
+  no longer brings up its lock screen over another app.
+- **App Lock's own screens:** rotating the phone or switching dark mode no longer asks for your PIN again, and on
+  Android 13 and newer the Recent apps screen no longer shows App Lock's app list or settings.
+- **Smaller fixes:**
+  - A lock screen now goes away when its app stops being locked by a profile or schedule.
+  - Notifications of an app with its own relock time are hidden again as soon as the app locks.
+  - A late fingerprint answer can no longer remove another app's lock.
+  - A new recovery code is no longer lost when the screen rotates, or you go back, while it is made.
+  - Setup keeps the chosen detection method after a rotation.
+  - Choosing Root and granting it now selects it.
+  - "Reset using device password" on Android 8–10 no longer starts over.
+  - No crash on phones without a Usage access or device admin screen.
 
 ## What's new in 3.3.2
 

@@ -43,14 +43,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.utils.appLockRepository
+import dev.riyadm.applock.data.repository.AppLockPolicy
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.UnlockLogRepository
 import dev.riyadm.applock.features.lockscreen.domain.PolicyUnlockGate
-import dev.riyadm.applock.features.lockscreen.domain.resolvedLockPolicy
 import dev.riyadm.applock.services.AppLockManager
+import dev.riyadm.applock.services.LockConfig
 import dev.riyadm.applock.ui.components.PinDots
 import dev.riyadm.applock.ui.components.PinKeypad
 import dev.riyadm.applock.ui.components.keypadDigits
@@ -74,6 +76,9 @@ class PasswordOverlayActivity : FragmentActivity() {
     private var session by mutableIntStateOf(0)
     private var biometricUsable by mutableStateOf(false)
     private var gate by mutableStateOf<PolicyUnlockGate?>(null)
+
+    /** The policy as set, before [gate] adjusted it to the biometrics at hand. */
+    private var configuredPolicy: AppLockPolicy? = null
 
     private var autoPromptPending = false
     private var isBiometricShowing = false
@@ -118,6 +123,34 @@ class PasswordOverlayActivity : FragmentActivity() {
             )
             if (!isFinishing && !isDestroyed) showLockUi(createdAt)
         }
+
+        lifecycleScope.launch {
+            appLockRepository.profiles.state.collect { onProfileChanged() }
+        }
+    }
+
+    /** A schedule or a network can switch the profile while this lock screen is up. */
+    private fun onProfileChanged() {
+        if (isUnlocking || isFinishing) return
+        if (LockConfig.get(this).isLocked(lockedPackage)) startOverIfPolicyChanged() else unlockAndFinish()
+    }
+
+    /**
+     * Starts a new session when the app is to be unlocked in another way now. Returns whether it
+     * did.
+     *
+     * A fingerprint prompt that is up ends first: its answer follows the old rules, so
+     * [authenticationCallback] asks here before it counts.
+     */
+    private fun startOverIfPolicyChanged(): Boolean {
+        if (isBiometricShowing || isUnlocking) return false
+        val policy = appLockRepository.policyFor(lockedPackage)
+        if (policy == configuredPolicy) return false
+        if (policy.resolve(biometricAvailable = canUseBiometrics()) == gate?.policy) return false
+        if (!readIntent(intent)) return false
+        autoPromptPending = shouldAutoPrompt()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) runPendingAutoPrompt()
+        return true
     }
 
     private fun showLockUi(createdAt: Long) {
@@ -158,7 +191,9 @@ class PasswordOverlayActivity : FragmentActivity() {
         appName = ""
         isUnlocking = false
         // A new session starts with no factor passed; the policy is resolved once per session.
-        gate = PolicyUnlockGate(resolvedLockPolicy(pkg))
+        val policy = appLockRepository.policyFor(pkg)
+        configuredPolicy = policy
+        gate = PolicyUnlockGate(policy.resolve(biometricAvailable = canUseBiometrics()))
         biometricUsable = isBiometricUsable()
         session++
         lifecycleScope.launch {
@@ -203,12 +238,16 @@ class PasswordOverlayActivity : FragmentActivity() {
             // Cancel, "Use PIN", lockout, dismissal: stay on the credential screen.
             isBiometricShowing = false
             AppLockManager.reportBiometricAuthFinished()
-            gate?.onBiometricError(errorCode)
             Log.d(TAG, "Biometric error $errorCode: $errString")
+            if (!startOverIfPolicyChanged()) gate?.onBiometricError(errorCode)
         }
 
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
             isBiometricShowing = false
+            if (startOverIfPolicyChanged()) {
+                AppLockManager.reportBiometricAuthFinished()
+                return
+            }
             val pkg = lockedPackage
             if (gate?.onBiometricSucceeded(appLockRepository, pkg) != true) {
                 // Two-step: the credential is still required.
@@ -265,10 +304,13 @@ class PasswordOverlayActivity : FragmentActivity() {
         AppLockManager.isLockScreenShown.set(true)
         if (!isUnlocking) setMaxBrightness(appLockRepository.shouldUseMaxBrightness())
         biometricUsable = isBiometricUsable()
-        if (autoPromptPending) {
-            autoPromptPending = false
-            window.decorView.post { triggerBiometricPrompt() }
-        }
+        runPendingAutoPrompt()
+    }
+
+    private fun runPendingAutoPrompt() {
+        if (!autoPromptPending) return
+        autoPromptPending = false
+        window.decorView.post { triggerBiometricPrompt() }
     }
 
     override fun onPause() {

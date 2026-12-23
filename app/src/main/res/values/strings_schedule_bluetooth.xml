@@ -70,6 +70,7 @@
     <!-- Schedules: precedence and footer -->
     <string name="schedules_precedence_title">When schedules and networks disagree</string>
     <string name="schedules_precedence_text">1. A linked network wins while you\'re connected to it.\n2. Otherwise, the schedule running now wins.\n3. With neither, the profile for other networks applies, then the profile outside schedules.</string>
+    <string name="schedules_clock_note">If someone sets the date, time or time zone by hand, schedules go on in real time until you unlock App Lock.</string>
     <string name="schedules_footer">A schedule switches the profile when it starts, and the profile outside schedules takes over when it ends. Each start and end is applied once: if you switch profile yourself, it stays until the next start or end, or the next network change. A schedule that started while the phone was off is applied when it turns on. Times follow the phone\'s clock and time zone.</string>
     <string name="network_profiles_schedules_note">Schedules are on too: a linked network beats a running schedule, and a running schedule beats the default profile above.</string>
 

@@ -24,6 +24,7 @@ import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import dev.riyadm.applock.core.utils.LogUtils
+import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.services.isDeviceLocked
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -340,6 +341,11 @@ object TrustedNetworkMonitor {
             // Re-lock everything right away: apps opened while trusted were never unlocked.
             // Apps are not closed: losing Wi-Fi for a moment must not force-stop the app in use.
             AppLockManager.lockAllNow(closeApps = false)
+        }
+        if (!wasTrusted && nowTrusted) {
+            // A lock that is on screen right now has lost its reason; nothing else would make
+            // the accessibility service look again until a window changes.
+            AppLockAccessibilityService.recheckForegroundApp()
         }
     }
 

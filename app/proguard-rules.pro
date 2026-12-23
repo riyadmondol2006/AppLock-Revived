@@ -25,6 +25,6 @@
 -keep class dev.riyadm.applock.root.RootHelperMain {
     public static void main(java.lang.String[]);
 }
--keepclassmembers class dev.riyadm.applock.root.** extends android.app.TaskStackListener {
+-keepclassmembers class dev.riyadm.applock.** extends android.app.TaskStackListener {
     public void on*(...);
 }

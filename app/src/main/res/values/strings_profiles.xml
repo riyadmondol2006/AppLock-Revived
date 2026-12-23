@@ -31,6 +31,7 @@
     <string name="profiles_delete">Delete</string>
     <string name="profiles_unlock_duration">Unlock duration</string>
     <string name="profiles_unlock_duration_global">Same as settings (%1$s)</string>
+    <string name="profiles_method_sheet_desc">How apps are unlocked while this profile is active, including App Lock itself. An app with its own unlock method keeps it.</string>
     <string name="profiles_unlock_duration_sheet_desc">How long apps of this profile stay unlocked after you unlock them.</string>
     <string name="profiles_name_label">Profile name</string>
     <string name="profiles_create_title">New profile</string>
@@ -49,6 +50,7 @@
     <string name="policy_sheet_section_profiles">Locked in profiles</string>
     <string name="policy_level_default">Default</string>
     <string name="policy_level_default_desc">Follow the biometric settings</string>
+    <string name="policy_level_default_profile_desc">From the active profile: %1$s</string>
     <string name="policy_level_biometric">Biometric only</string>
     <string name="policy_level_biometric_desc">Fingerprint or face. Uses your credential if biometrics are unavailable</string>
     <string name="policy_level_credential">Credential only</string>

@@ -32,6 +32,8 @@ class AppLockApplication : Application() {
         ProtectionWatchdog.start(this)
         // A force stop clears alarms without telling the app: catch up and re-arm on every start.
         ScheduleProfileSwitcher.syncSoon(this)
+        ScheduleProfileSwitcher.watchAutomaticTime(this)
+        appLockRepository.forgetOldLockoutSoon()
 
         LogUtils.initialize(this)
         LogUtils.setLoggingEnabled(appLockRepository.isLoggingEnabled())

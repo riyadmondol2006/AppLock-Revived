@@ -80,8 +80,11 @@ object HostedAppEntries {
 
     /** Packages from [apps] that can't be locked, with the reason. */
     fun lockBlocks(context: Context, apps: List<InstalledApp>): Map<String, LockBlockReason> =
+        lockBlocksFor(context, apps.map { it.packageName })
+
+    internal fun lockBlocksFor(context: Context, packages: List<String>): Map<String, LockBlockReason> =
         LockEligibility.blockReasons(
-            packages = apps.asSequence().map { it.packageName }.asIterable(),
+            packages = packages,
             selfPackage = context.packageName,
             launcherPackages = launcherPackages(context),
             keyboardPackages = keyboardPackages(context)
@@ -95,9 +98,10 @@ object HostedAppEntries {
             .apply { removeAll(setOf("android", context.packageName, SystemComponents.SETTINGS_PACKAGE)) }
     }.getOrDefault(emptySet())
 
+    /** Keyboards that are switched on. Many other apps ship one that nobody uses. */
     private fun keyboardPackages(context: Context): Set<String> = runCatching {
         context.getSystemService(InputMethodManager::class.java)
-            ?.inputMethodList
+            ?.enabledInputMethodList
             ?.mapTo(HashSet()) { it.packageName }
             .orEmpty()
     }.getOrDefault(emptySet())

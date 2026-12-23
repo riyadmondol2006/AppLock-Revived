@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -97,6 +98,8 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.LockProfile
 import dev.riyadm.applock.data.repository.LockProfilesRepository
 import dev.riyadm.applock.data.repository.ProfileKind
+import dev.riyadm.applock.data.repository.SecurityLevel
+import dev.riyadm.applock.features.settings.ui.SettingsIcon
 import dev.riyadm.applock.features.settings.ui.SettingsSectionHeader
 import dev.riyadm.applock.features.settings.ui.UNLOCK_DURATION_OPTIONS
 import dev.riyadm.applock.features.settings.ui.settingsItemColors
@@ -125,6 +128,7 @@ fun ProfilesScreen(navController: NavController) {
     var renameId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var durationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var methodId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeName = profileName(state.active)
 
@@ -209,6 +213,7 @@ fun ProfilesScreen(navController: NavController) {
                     onActivate = { activate(profile) },
                     onRename = { renameId = profile.id },
                     onUnlockDuration = { durationId = profile.id },
+                    onUnlockMethod = { methodId = profile.id },
                     onDelete = { deleteId = profile.id },
                     modifier = Modifier
                         .animateItem()
@@ -221,14 +226,14 @@ fun ProfilesScreen(navController: NavController) {
             item(key = "network_hint", contentType = "hint") {
                 NetworkProfilesHint(
                     enabled = remember { NetworkProfileSettings(context).isEnabled() },
-                    onClick = { navController.navigate(Screen.TrustedNetworks.route("profiles")) },
+                    onClick = dropUnlessResumed { navController.navigate(Screen.TrustedNetworks.route("profiles")) },
                     modifier = Modifier.padding(top = 12.dp)
                 )
             }
             item(key = "schedule_hint", contentType = "hint") {
                 NetworkProfilesHint(
                     enabled = remember { ScheduleSettings(context).isEnabled() },
-                    onClick = { navController.navigate(Screen.TrustedNetworks.route("schedules")) },
+                    onClick = dropUnlessResumed { navController.navigate(Screen.TrustedNetworks.route("schedules")) },
                     modifier = Modifier.padding(top = 12.dp),
                     icon = Icons.Rounded.Schedule,
                     textOn = R.string.schedules_profiles_hint_on,
@@ -305,6 +310,18 @@ fun ProfilesScreen(navController: NavController) {
             }
         )
     }
+
+    state.profiles.firstOrNull { it.id == methodId }?.let { profile ->
+        ProfileUnlockMethodSheet(
+            current = profile.securityLevel,
+            onDismiss = { methodId = null },
+            onSelect = { level ->
+                scope.launch {
+                    withContext(Dispatchers.IO) { repository.profiles.setSecurityLevel(profile.id, level) }
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -317,6 +334,7 @@ private fun ProfileRow(
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onUnlockDuration: () -> Unit,
+    onUnlockMethod: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -325,6 +343,10 @@ private fun ProfileRow(
     val duration = profile.unlockDurationMinutes?.let {
         stringResource(R.string.profiles_unlock_override, unlockDurationLabel(it))
     } ?: stringResource(R.string.profiles_unlock_follow_global)
+    val summary = stringResource(R.string.profiles_summary, apps, duration).let {
+        if (profile.securityLevel == SecurityLevel.DEFAULT) it
+        else stringResource(R.string.profiles_summary, it, stringResource(profile.securityLevel.titleRes))
+    }
     var menuExpanded by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
@@ -344,7 +366,7 @@ private fun ProfileRow(
         },
         supportingContent = {
             Text(
-                text = stringResource(R.string.profiles_summary, apps, duration),
+                text = summary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -387,6 +409,14 @@ private fun ProfileRow(
                             onClick = {
                                 menuExpanded = false
                                 onUnlockDuration()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.policy_sheet_section_method)) },
+                            leadingIcon = { Icon(Icons.Rounded.Fingerprint, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onUnlockMethod()
                             }
                         )
                         if (profile.kind == ProfileKind.CUSTOM && !active) {
@@ -589,6 +619,62 @@ private fun ProfileUnlockDurationSheet(
                                 } else unlockDurationLabel(minutes)
                             )
                         }
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** How apps of a profile are unlocked: the same choices an app has on its own. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileUnlockMethodSheet(
+    current: SecurityLevel,
+    onDismiss: () -> Unit,
+    onSelect: (SecurityLevel) -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    val options = SecurityLevel.entries
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding()
+        ) {
+            Text(
+                text = stringResource(R.string.policy_sheet_section_method),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.profiles_method_sheet_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+            Spacer(Modifier.height(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                options.forEachIndexed { index, level ->
+                    val isSelected = level == current
+                    SegmentedListItem(
+                        selected = isSelected,
+                        onClick = {
+                            onSelect(level)
+                            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                        },
+                        shapes = ListItemDefaults.segmentedShapes(index, options.size),
+                        leadingContent = { SettingsIcon(level.icon) },
+                        supportingContent = { Text(stringResource(level.descriptionRes)) },
+                        trailingContent = { RadioButton(selected = isSelected, onClick = null) },
+                        colors = settingsItemColors(highlightSelected = true),
+                        content = { Text(stringResource(level.titleRes)) }
                     )
                 }
             }

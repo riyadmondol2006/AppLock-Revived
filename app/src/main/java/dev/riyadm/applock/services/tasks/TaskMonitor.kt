@@ -17,6 +17,8 @@ import dev.riyadm.applock.services.HandlerPollScheduler
 import dev.riyadm.applock.services.LockConfig
 import dev.riyadm.applock.services.PollingController
 import dev.riyadm.applock.services.isDeviceLocked
+import dev.riyadm.applock.services.lockClock
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Watches which tasks are on screen for a backend that can read them ([backend] is Shizuku or
@@ -61,6 +63,17 @@ internal class TaskMonitor(
     private val configListener: () -> Unit = { refreshPolling() }
     private val checkSoon = Runnable { polling.tickNow() }
 
+    /** A task change was reported and not looked at yet. */
+    private val changePending = AtomicBoolean()
+    private val checkSettled = Runnable { polling.tickNow() }
+    private val checkChange = Runnable {
+        changePending.set(false)
+        polling.tickNow()
+        // The report can come just before the new task counts as visible, so look again.
+        handler.removeCallbacks(checkSettled)
+        handler.postDelayed(checkSettled, SETTLE_MS)
+    }
+
     fun start(): Boolean {
         if (started) return true
         return try {
@@ -82,6 +95,9 @@ internal class TaskMonitor(
         refreshPolling()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(checkSoon)
+        handler.removeCallbacks(checkChange)
+        handler.removeCallbacks(checkSettled)
+        changePending.set(false)
 
         deviceUnlockReceiver?.let { receiver ->
             try {
@@ -98,6 +114,11 @@ internal class TaskMonitor(
     fun checkIn(delayMs: Long) {
         handler.removeCallbacks(checkSoon)
         handler.postDelayed(checkSoon, delayMs)
+    }
+
+    /** The system reported that something changed (see [TaskChangeEvents]). Any thread. */
+    fun onTasksChanged() {
+        if (changePending.compareAndSet(false, true)) handler.post(checkChange)
     }
 
     /** The tasks on screen, for backends that report them on their own. */
@@ -174,10 +195,11 @@ internal class TaskMonitor(
                 ?: activity.packageName
             if (pkg !in packages) packages.add(pkg)
         }
-        onVisibleTasks(focused, packages, System.currentTimeMillis())
+        onVisibleTasks(focused, packages, lockClock())
     }
 
     private companion object {
         const val TAG = "TaskMonitor"
+        const val SETTLE_MS = 150L
     }
 }

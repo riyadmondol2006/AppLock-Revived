@@ -157,6 +157,8 @@
     <string name="policy_sheet_section_profiles">प्रोफ़ाइल में लॉक</string>
     <string name="policy_level_default">डिफ़ॉल्ट</string>
     <string name="policy_level_default_desc">बायोमेट्रिक सेटिंग का पालन करें</string>
+    <string name="policy_level_default_profile_desc">सक्रिय प्रोफ़ाइल से: %1$s</string>
+    <string name="profiles_method_sheet_desc">यह प्रोफ़ाइल सक्रिय रहने पर ऐप्स कैसे अनलॉक होंगे, App Lock भी इसमें शामिल है। जिस ऐप का अपना अनलॉक तरीका है, वह वही रखता है।</string>
     <string name="policy_level_biometric">सिर्फ़ बायोमेट्रिक</string>
     <string name="policy_level_biometric_desc">फ़िंगरप्रिंट या चेहरा। बायोमेट्रिक उपलब्ध न हो तो आपका PIN, पैटर्न या पासवर्ड इस्तेमाल होता है</string>
     <string name="policy_level_credential">सिर्फ़ PIN, पैटर्न या पासवर्ड</string>

@@ -21,7 +21,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import dev.riyadm.applock.R
-import dev.riyadm.applock.core.systemlock.HostedApps
 import dev.riyadm.applock.core.systemlock.SelfUpdateGrace
 import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
@@ -50,12 +49,25 @@ class UsageLockService : Service() {
         @Volatile
         var isServiceRunning = false
 
+        @Volatile
+        private var instance: UsageLockService? = null
+
+        /**
+         * Looks at the app in front again, e.g. after every unlock was forgotten. An app that
+         * simply stays in front sends no new event, so the regular short query wouldn't see it.
+         * Safe to call from any thread; does nothing while the service isn't running.
+         */
+        fun recheckForegroundApp() {
+            instance?.requestRecheck()
+        }
+
         private const val POLL_INTERVAL_MS = 250L
         private const val QUERY_WINDOW_MS = 3_000L
 
         /**
-         * How far the first query after a (re)start looks back. The app in front may have been
-         * opened while the service wasn't running, and it sends no new event while it stays there.
+         * How far the first query looks back after a (re)start, after polling was paused and
+         * after a recheck was asked for. The app in front may have been opened while nobody was
+         * looking, and it sends no new event while it stays there.
          */
         private const val FIRST_QUERY_WINDOW_MS = 10 * 60_000L
     }
@@ -80,13 +92,9 @@ class UsageLockService : Service() {
     private var previousForegroundPackage = ""
     private val usageEvent = UsageEvents.Event()
     private var firstQuery = true
-
-    /**
-     * Poll thread only: the locked entry each host app's last resumed activity stands for (Gemini
-     * in the Google app), so the Google app's later events (interactions carry no class) still
-     * count as Gemini. Cleared when any other app resumes.
-     */
-    private val hostedTargets = HashMap<String, String>()
+    private val foreground: UsageForegroundResolver by lazy {
+        UsageForegroundResolver(packageName, config::isLocked, AppLockManager::clearTemporarilyUnlockedApp)
+    }
 
     @Volatile
     private var keyboardPackages: Set<String> = emptySet()
@@ -101,7 +109,6 @@ class UsageLockService : Service() {
                     LogUtils.d(TAG, "Screen off detected in Usage Stats backend. Resetting AppLock state.")
                     AppLockManager.onScreenOff()
                     previousForegroundPackage = ""
-                    hostedTargets.clear()
                     refreshPolling()
                 }
 
@@ -155,6 +162,7 @@ class UsageLockService : Service() {
         pollThread = thread
         pollHandler = handler
         polling = PollingController(POLL_INTERVAL_MS, HandlerPollScheduler(handler, tick))
+        instance = this
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -187,6 +195,7 @@ class UsageLockService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
+        if (instance === this) instance = null
         config.removeListener(configListener)
         LogUtils.d(TAG, "Service destroyed")
 
@@ -232,8 +241,20 @@ class UsageLockService : Service() {
             hasLockedApps = config.hasLockedApps()
         )
         if (transition == PollingController.Transition.PAUSED) {
-            // Whatever was in front is stale by the time polling resumes.
+            // Whatever was in front is stale by the time polling resumes, and the app that is
+            // in front then may have been opened long before.
             previousForegroundPackage = ""
+            firstQuery = true
+        }
+    }
+
+    /** Any thread: see [recheckForegroundApp]. The poll thread owns the state, so it runs there. */
+    private fun requestRecheck() {
+        pollHandler?.post {
+            previousForegroundPackage = ""
+            firstQuery = true
+            // While polling is paused the next query after it resumes looks back instead.
+            polling?.tickNow()
         }
     }
 
@@ -285,10 +306,9 @@ class UsageLockService : Service() {
                 return
             }
             // Leaving an unlocked app ends its session and starts its relock countdown. A
-            // permission dialog or the chooser on top is not leaving it.
-            if (currentPackage !in triggerExcluded &&
-                !RelockRules.isTransientSystemPackage(currentPackage, keyboardPackages)
-            ) {
+            // permission dialog or the chooser on top is not leaving it. Opening a locked app that
+            // also has a keyboard is; any other keyboard was ruled out above.
+            if (currentPackage !in triggerExcluded && !RelockRules.isTransientSystemPackage(currentPackage)) {
                 (AppLockManager.unlockedAppsSnapshot() - currentPackage)
                     .forEach(AppLockManager::revokeTemporaryUnlock)
             }
@@ -296,12 +316,13 @@ class UsageLockService : Service() {
 
         if (AppLockManager.isAppTemporarilyUnlocked(currentPackage)) return
 
-        checkAndLockApp(currentPackage, triggeringPackage, System.currentTimeMillis())
+        checkAndLockApp(currentPackage, triggeringPackage, lockClock())
     }
 
     private fun isExclusionApp(packageName: String): Boolean {
         return packageName == this.packageName ||
-                packageName in keyboardPackages ||
+                // Only activities are seen here, so a locked app that also has a keyboard counts.
+                (packageName in keyboardPackages && !config.isLocked(packageName)) ||
                 packageName in AppLockConstants.EXCLUDED_APPS
     }
 
@@ -341,52 +362,15 @@ class UsageLockService : Service() {
         val events = usageStatsManager.queryEvents(time - window, time)
         firstQuery = false
         val event = usageEvent
-        var recentPackage: String? = null
-        var recentTime = 0L
+        val resolver = foreground
+        resolver.begin(time)
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-
-            val type = event.eventType
-            if (type != UsageEvents.Event.ACTIVITY_RESUMED && type != UsageEvents.Event.USER_INTERACTION) continue
-
-            if (event.packageName == packageName || event.className in AppLockConstants.KNOWN_RECENTS_CLASSES) {
-                recentPackage = null
-                continue
-            }
-
-            if (event.className == AppLockConstants.LAUNCHER_ACTIVITY_CLASS && event.timeStamp != recentTime) {
-                recentPackage = null
-                hostedTargets.clear()
-                AppLockManager.clearTemporarilyUnlockedApp()
-                continue
-            }
-
-            val eventPackage = effectivePackage(event)
-            if (recentTime == event.timeStamp && recentPackage != null && config.isLocked(recentPackage)) {
-                continue
-            }
-
-            recentTime = event.timeStamp
-            recentPackage = eventPackage
+            if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
+            resolver.onActivityResumed(event.packageName, event.className, event.timeStamp)
         }
-        return recentPackage
-    }
-
-    /** [event]'s package, or the hosted app (Gemini) its host's activity stands for. */
-    private fun effectivePackage(event: UsageEvents.Event): String {
-        val pkg = event.packageName
-        if (!HostedApps.isHostPackage(pkg)) {
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && hostedTargets.isNotEmpty()) {
-                hostedTargets.clear()
-            }
-            return pkg
-        }
-        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-            val target = HostedApps.lockTargetFor(pkg, event.className, config::isLocked)
-            if (target != null) hostedTargets[pkg] = target else hostedTargets.remove(pkg)
-        }
-        return hostedTargets[pkg] ?: pkg
+        return resolver.foregroundPackage()
     }
 
     private fun checkAndLockApp(packageName: String, triggeringPackage: String, currentTime: Long) {
