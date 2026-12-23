@@ -29,10 +29,15 @@ internal class TaskLocker(
     private var previousForegroundPackage = ""
     private var previousVisiblePackages: List<String> = emptyList()
 
+    /** Apps that were on screen when another one came to the front, and when that was. */
+    private var leftPackages: Set<String> = emptySet()
+    private var leftAt = 0L
+
     /** Forgets the foreground app, so the next one seen counts as newly opened. */
     fun reset() {
         previousForegroundPackage = ""
         previousVisiblePackages = emptyList()
+        leftPackages = emptySet()
     }
 
     fun onVisibleTasks(top: ComponentName, visiblePackages: List<String>, timeMillis: Long) {
@@ -44,6 +49,10 @@ internal class TaskLocker(
         // An app that was left stays visible behind the next one until the animation ends, so it
         // can disappear without a change of the foreground app.
         val changed = packageName != previous || visiblePackages != previousVisiblePackages
+        if (packageName != previous) {
+            leftPackages = previousVisiblePackages.toSet() + previous
+            leftAt = timeMillis
+        }
         previousVisiblePackages = visiblePackages
 
         if (changed) {
@@ -72,6 +81,10 @@ internal class TaskLocker(
 
         for (candidate in visiblePackages) {
             if (candidate == context.packageName || candidate in AppLockConstants.EXCLUDED_APPS) continue
+            // Home was pressed on the lock screen: the app below it is still there until the
+            // animation ends, and locking it again would put the lock screen over the home screen.
+            // One that stays, such as the other half of a split screen, is locked a moment later.
+            if (candidate != packageName && candidate in leftPackages && timeMillis - leftAt < LEAVING_MS) continue
             if (checkAndLockApp(candidate, previous, timeMillis)) break
         }
     }
@@ -126,5 +139,8 @@ internal class TaskLocker(
 
         /** Another app on top this long after the request means it didn't. */
         const val LOCK_SCREEN_MISSING_MS = 400L
+
+        /** How long an app that is being left may stay on screen before it is locked again. */
+        const val LEAVING_MS = 1_000L
     }
 }

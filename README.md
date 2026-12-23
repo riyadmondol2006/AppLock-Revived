@@ -51,13 +51,12 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 **Locking**
 - Lock any app with PIN, pattern or alphanumeric password
 - Fingerprint / face unlock, with an automatic biometric prompt
-- **Per-app lock method:** default, biometric only, PIN/pattern only, or two-step (biometric *and* PIN)
+- **Lock method per app or per profile:** default, biometric only, PIN/pattern only, or two-step (biometric *and* PIN)
 - **Lock profiles:** Home, Work, Guest and custom profiles, each with its own app list and unlock duration, plus a
   "Lock profile" Quick Settings tile
 - **Trusted Wi-Fi:** optionally skip the lock on networks you trust. Two-step apps and App Lock itself always lock,
   and everything re-locks the moment you leave the network
 - Four detection methods: Accessibility service, Usage stats, Shizuku, or **Root** (Magisk, KernelSU, APatch)
-- Unlock method per app or per profile: biometrics, only the PIN, pattern or password, or both
 - Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off
 - Lock newly installed apps automatically
 - "Lock all now" Quick Settings tile, and optionally close locked apps when the screen turns off
@@ -117,9 +116,8 @@ App Lock Revived → Language**.
   - A date, time or time zone set by hand no longer brings the profile of other hours. Schedules go on in real time
     until you unlock App Lock (#17).
   - Setting the date ahead no longer deletes the unlock history and intruder photos.
-- **App Lock's own lock can't be tapped away:** right after reopening App Lock, a quick tap on Back could remove its
-  lock screen while it was still sliding in. It now covers the screen at once, and comes back over any page that would
-  get past it.
+- **App Lock's own lock covers at once:** it no longer slides in when you reopen App Lock, takes no taps for the page
+  below meanwhile, and comes back over any page that would get past it.
 - **Apps that come with a keyboard can be locked** (#14): only a keyboard that is switched on is off limits now.
 - **Password-protected backups can be restored again** (#12): the password dialog was lost behind App Lock's own lock
   screen.

@@ -119,4 +119,38 @@ class TaskLockerTest {
         assertThat(AppLockManager.isAppTemporarilyUnlocked(chat)).isTrue()
         assertThat(AppLockManager.isAppTemporarilyUnlocked(mail)).isFalse()
     }
+
+    @Test
+    fun homeOnTheLockScreenDoesntBringItBackWhileTheAppFadesOut() {
+        show(chat, home)
+        assertThat(lockShownFor()).isEqualTo(chat)
+        // Several reports arrive during the animation.
+        show(home, chat, laterMs = 3_000L)
+        show(home, chat, laterMs = 150L)
+        show(home, chat, laterMs = 500L)
+        assertThat(lockShownFor()).isNull()
+        show(home, laterMs = 100L)
+        assertThat(lockShownFor()).isNull()
+
+        show(chat, home, laterMs = 100L)
+        assertThat(lockShownFor()).isEqualTo(chat)
+    }
+
+    @Test
+    fun anAppThatStaysOnScreenWithoutTheFocusIsLockedAfterAll() {
+        show(chat)
+        assertThat(lockShownFor()).isEqualTo(chat)
+        show(home, chat, laterMs = 3_000L)
+        assertThat(lockShownFor()).isNull()
+        show(home, chat, laterMs = 1_200L)
+        assertThat(lockShownFor()).isEqualTo(chat)
+    }
+
+    @Test
+    fun theOtherHalfOfANewSplitScreenIsLockedAtOnce() {
+        AppLockManager.unlockApp(chat)
+        show(chat)
+        show(chat, mail, laterMs = 500L)
+        assertThat(lockShownFor()).isEqualTo(mail)
+    }
 }

@@ -367,7 +367,7 @@ private fun ProfileRow(
         supportingContent = {
             Text(
                 text = summary,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         },
