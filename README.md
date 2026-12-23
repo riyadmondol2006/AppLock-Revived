@@ -108,8 +108,8 @@ App Lock Revived → Language**.
   biometrics, only your PIN, pattern or password, or both. For example a Night profile that ignores your fingerprint,
   or one for the train that never asks for the PIN. Profiles can switch on a schedule, and the method switches with
   them. **Lock profiles → ⋮ → How to unlock**.
-- **Shizuku locks at once** (#12): it now hears from Android when an app opens instead of checking twice a second, so
-  the app isn't readable for up to half a second first.
+- **Shizuku notices an opened app sooner** (#12): Android now tells it when an app opens, instead of it checking twice a
+  second. In tests it reacted after about 0.15 seconds, before that after 0.3 to 0.5 and at times 0.8 seconds.
 - **Changing the phone's clock no longer helps anyone in:**
   - The wait after too many wrong attempts can't be skipped by setting the date (#15).
   - An app whose relock time has passed doesn't open again when the clock is set back (#16).
@@ -132,6 +132,7 @@ App Lock Revived → Language**.
   - A lock screen now goes away when its app stops being locked by a profile or schedule.
   - Notifications of an app with its own relock time are hidden again as soon as the app locks.
   - A late fingerprint answer can no longer remove another app's lock.
+  - With Shizuku or Root, Home on a lock screen could bring the lock screen back while the app faded out.
   - A new recovery code is no longer lost when the screen rotates, or you go back, while it is made.
   - Setup keeps the chosen detection method after a rotation.
   - Choosing Root and granting it now selects it.
