@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.NotListedLocation
 import androidx.compose.material.icons.rounded.Router
@@ -130,6 +131,7 @@ fun TrustedNetworksScreen(navController: NavController, initialTab: String? = nu
     val scope = rememberCoroutineScope()
 
     var enabled by remember { mutableStateOf(settings.isEnabled()) }
+    var biometricLimited by remember { mutableStateOf(settings.isBiometricLimited()) }
     var networks by remember { mutableStateOf(settings.getNetworks()) }
     var showEnableDialog by remember { mutableStateOf(false) }
     var showProfilesEnableDialog by remember { mutableStateOf(false) }
@@ -156,6 +158,7 @@ fun TrustedNetworksScreen(navController: NavController, initialTab: String? = nu
 
     LifecycleResumeEffect(viewer) {
         enabled = settings.isEnabled()
+        biometricLimited = settings.isBiometricLimited()
         networks = settings.getNetworks()
         profileState.reload()
         bluetoothState.reload()
@@ -472,7 +475,10 @@ fun TrustedNetworksScreen(navController: NavController, initialTab: String? = nu
                                 relaxedDevice != null -> stringResource(R.string.bluetooth_subtitle_relaxed, relaxedDevice)
                                 else -> stringResource(R.string.bluetooth_subtitle_on)
                             }
-                            !enabled -> stringResource(R.string.trusted_screen_subtitle_off)
+                            !enabled -> stringResource(
+                                if (biometricLimited) R.string.trusted_screen_subtitle_biometric
+                                else R.string.trusted_screen_subtitle_off
+                            )
                             relaxedSsid != null -> stringResource(R.string.trusted_screen_subtitle_relaxed, relaxedSsid)
                             else -> stringResource(R.string.trusted_screen_subtitle_on)
                         }
@@ -551,6 +557,38 @@ fun TrustedNetworksScreen(navController: NavController, initialTab: String? = nu
                                 accent = SettingsAccent.Tertiary
                             )
                         }
+                        item { shapes ->
+                            val offHere = biometricLimited &&
+                                (status.problem != null || status.matchedNetwork == null)
+                            SwitchSettingItem(
+                                shapes = shapes,
+                                icon = Icons.Rounded.Fingerprint,
+                                title = stringResource(R.string.trusted_biometric_title),
+                                summary = stringResource(
+                                    when {
+                                        !biometricLimited -> R.string.trusted_biometric_desc_off
+                                        networks.isEmpty() -> R.string.trusted_biometric_desc_no_networks
+                                        offHere -> R.string.trusted_biometric_desc_away
+                                        else -> R.string.trusted_biometric_desc_here
+                                    }
+                                ),
+                                checked = biometricLimited,
+                                onCheckedChange = { checked ->
+                                    settings.setBiometricLimited(checked)
+                                    biometricLimited = checked
+                                    if (checked) {
+                                        when (status.problem) {
+                                            Problem.LOCATION_PERMISSION,
+                                            Problem.PRECISE_LOCATION -> showLocationDialog = true
+                                            Problem.BACKGROUND_LOCATION -> showBackgroundDialog = true
+                                            else -> Unit
+                                        }
+                                    }
+                                },
+                                accent = if (biometricLimited && networks.isEmpty()) SettingsAccent.Error
+                                else SettingsAccent.Tertiary
+                            )
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -581,6 +619,7 @@ fun TrustedNetworksScreen(navController: NavController, initialTab: String? = nu
                         CurrentNetworkCard(
                             status = status,
                             enabled = enabled,
+                            biometricLimited = biometricLimited,
                             networks = networks,
                             onTrust = ::addCurrent,
                             modifier = Modifier.animateItem()
@@ -810,6 +849,7 @@ private fun ProblemCard(
 private fun CurrentNetworkCard(
     status: TrustedNetworkMonitor.Status,
     enabled: Boolean,
+    biometricLimited: Boolean,
     networks: List<TrustedNetwork>,
     onTrust: (matchRouter: Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -851,6 +891,8 @@ private fun CurrentNetworkCard(
         wifi == null -> null
         !wifi.canBeTrusted && !wifi.securityKnown -> stringResource(R.string.followups_trusted_security_unknown)
         !wifi.canBeTrusted -> stringResource(R.string.trusted_current_open)
+        saved != null && !enabled && biometricLimited && status.problem == null ->
+            stringResource(R.string.trusted_current_biometric)
         saved != null && !enabled -> stringResource(R.string.trusted_current_trusted_off)
         saved != null && status.relaxed -> stringResource(R.string.trusted_current_trusted)
         saved != null -> stringResource(R.string.trusted_current_trusted_paused)

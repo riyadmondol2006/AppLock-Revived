@@ -41,6 +41,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockPolicy
 import dev.riyadm.applock.features.lockscreen.domain.PolicyUnlockGate
+import dev.riyadm.applock.features.lockscreen.domain.resolveOn
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.ui.theme.AppLockTheme
 import java.lang.ref.WeakReference
@@ -221,13 +222,14 @@ class LockScreenOverlayManager(private val context: Context) :
 
     private fun newSession(packageName: String, onUnlock: () -> Unit, onExit: () -> Unit): Session {
         val token = ++tokenCounter
-        appName = ""
+        // Asked again for the same app, the name is known already.
+        if (session?.packageName != packageName) appName = ""
         thread(name = "overlay-label") {
             val label = context.loadAppLabel(packageName)
             mainHandler.post { if (session?.token == token) appName = label }
         }
         val configuredPolicy = repository.policyFor(packageName)
-        val gate = PolicyUnlockGate(configuredPolicy.resolve(biometricAvailable = context.canUseBiometrics()))
+        val gate = PolicyUnlockGate(configuredPolicy.resolveOn(context))
         return Session(packageName, token, onUnlock, onExit, gate, configuredPolicy)
     }
 
@@ -243,7 +245,7 @@ class LockScreenOverlayManager(private val context: Context) :
         if (leaving || rootView == null || biometricToken != 0L) return false
         val configuredPolicy = repository.policyFor(current.packageName)
         if (configuredPolicy == current.configuredPolicy) return false
-        if (configuredPolicy.resolve(biometricAvailable = context.canUseBiometrics()) == current.gate.policy) return false
+        if (configuredPolicy.resolveOn(context) == current.gate.policy) return false
         session = newSession(current.packageName, current.onUnlock, current.onExit)
         maybeAutoPromptBiometric()
         return true
@@ -314,6 +316,7 @@ class LockScreenOverlayManager(private val context: Context) :
             putExtra(TransparentBiometricActivity.EXTRA_APP_NAME, appName)
             putExtra(TransparentBiometricActivity.EXTRA_TOKEN, current.token)
             putExtra(TransparentBiometricActivity.EXTRA_CREDENTIAL_FALLBACK, !current.gate.policy.biometricFirst)
+            putExtra(TransparentBiometricActivity.EXTRA_FACE_FIRST, current.gate.needsFace)
         }
         try {
             context.startActivity(intent)
@@ -330,6 +333,12 @@ class LockScreenOverlayManager(private val context: Context) :
         mainHandler.removeCallbacks(biometricWatchdog)
         hideContent()
         return true
+    }
+
+    /** The owner's face was confirmed; the fingerprint prompt comes up next. */
+    private fun onFacePassed(token: Long) {
+        if (token == 0L || token != biometricToken) return
+        session?.takeIf { it.token == token }?.gate?.onFacePassed()
     }
 
     private fun onBiometricResult(token: Long, success: Boolean, errorCode: Int): Boolean {
@@ -517,6 +526,10 @@ class LockScreenOverlayManager(private val context: Context) :
         /** Called by [TransparentBiometricActivity] on the main thread. */
         internal fun dispatchBiometricReady(token: Long): Boolean =
             activeManager?.get()?.onBiometricHostReady(token) == true
+
+        internal fun dispatchFacePassed(token: Long) {
+            activeManager?.get()?.onFacePassed(token)
+        }
 
         /** The package the lock on screen is for, or null when none is up. Main thread. */
         internal fun lockedPackageOnScreen(): String? = activeManager?.get()?.session?.packageName

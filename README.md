@@ -51,13 +51,17 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 **Locking**
 - Lock any app with PIN, pattern or alphanumeric password
 - Fingerprint / face unlock, with an automatic biometric prompt
+- **Face, then fingerprint** (opt-in): the front camera first checks that it's you, with open eyes and one blink, so
+  your finger alone opens nothing while you sleep
+- **Fingerprint only on trusted Wi-Fi** (opt-in): anywhere else your PIN, pattern or password is needed
 - **Lock method per app or per profile:** default, biometric only, PIN/pattern only, or two-step (biometric *and* PIN)
 - **Lock profiles:** Home, Work, Guest and custom profiles, each with its own app list and unlock duration, plus a
   "Lock profile" Quick Settings tile
 - **Trusted Wi-Fi:** optionally skip the lock on networks you trust. Two-step apps and App Lock itself always lock,
   and everything re-locks the moment you leave the network
 - Four detection methods: Accessibility service, Usage stats, Shizuku, or **Root** (Magisk, KernelSU, APatch)
-- Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off
+- Unlock duration: re-lock immediately, after a few minutes, or when the screen turns off. Turning the screen off
+  always locks every app
 - Lock newly installed apps automatically
 - "Lock all now" Quick Settings tile, and optionally close locked apps when the screen turns off
 - Anti-uninstall protection (device admin) with a safe recovery path, plus "ask before uninstalling any app"
@@ -101,6 +105,22 @@ Package name: `dev.riyadm.applock`. It installs alongside the original app.
 English, العربية, বাংলা, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, Polski, Português (Brasil), Русский,
 Türkçe, Tiếng Việt and 简体中文. On Android 13+ you can pick the app language in **System settings → Apps →
 App Lock Revived → Language**.
+
+## What's new in 3.5
+
+- **Face, then fingerprint:** a second check in front of the fingerprint. The front camera has to recognise you, see
+  both eyes open and see you blink once; only then does the fingerprint count. A sleeping face, a photo or somebody
+  else doesn't get that far. If you aren't recognised, for example in the dark or with a mask, your PIN, pattern or
+  password still works. Off by default: **Settings → Lock screen & security → Face, then fingerprint**.
+  - It runs on the phone alone. No photo is kept, only encrypted numbers that describe your face.
+  - It is an extra check and not a bank-grade face scanner: a good video of you or a twin can get past a normal
+    camera, but still needs your fingerprint.
+  - Apps set to Two-step skip it, because they ask for your fingerprint and your PIN, pattern or password anyway.
+  - The download grows from 5 to 16 MB, for the networks that recognise faces and the library that runs them.
+- **Fingerprint only on trusted Wi-Fi:** on your saved networks the fingerprint works as usual. Anywhere else apps, and
+  App Lock itself, ask for your PIN, pattern or password. It switches by itself when you come home or leave, also while
+  a lock screen is up. It works with "Use trusted Wi-Fi" on or off: **Settings → Automation & trusted networks →
+  Trusted networks**.
 
 ## What's new in 3.4
 
@@ -284,6 +304,9 @@ The app checks for new releases on its own and offers the update in a dialog. Yo
   you or your apps is sent. Disable it in **Settings → Updates** and the app never goes online.
 - Backups contain locked apps, profiles and settings only, never your PIN, pattern or password. Protect them with a
   password to encrypt the file.
+- The face check looks at the camera only while its screen is up, on the phone itself. It keeps no pictures, only
+  numbers that describe your face, encrypted with a key that can't leave the phone and never part of a backup. Delete
+  them any time in **Settings → Lock screen & security**.
 - Intruder photos and unlock history never leave the device, are excluded from Android backup and transfer, and are
   deleted automatically.
 
@@ -308,7 +331,7 @@ must target the package, for example with `-p dev.riyadm.applock`.
 | Accessibility / Usage access / Shizuku / root | Detect when a locked app opens (you pick one) |
 | Display over other apps | Draw the lock screen |
 | Notifications, ignore battery optimization | Keep protection running reliably |
-| Camera *(optional)* | Intruder selfie, only if you turn it on |
+| Camera *(optional)* | Intruder selfie and the face check, only if you turn them on |
 | Precise + background location *(optional)* | Trusted Wi-Fi, because Android only reveals the Wi-Fi name with it |
 | Internet | Update check only. Turn it off in Settings |
 
@@ -375,6 +398,9 @@ To ship an update, bump `versionCode` and `versionName`, add a changelog file, a
 - Revived and maintained by **[Riyad M](https://github.com/riyadmondol2006)**
 - [Shizuku](https://github.com/RikkaApps/Shizuku), [HiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass)
 - [Google Sans Flex](https://github.com/googlefonts/googlesans-flex), licensed under the SIL Open Font License 1.1 ([art/GoogleSansFlex-OFL.txt](art/GoogleSansFlex-OFL.txt))
+- Face check: networks from [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache 2.0)
+  and [MobileFaceNet](https://github.com/syaringan357/Android-MobileFaceNet-MTCNN-FaceAntiSpoofing) (MIT), run by
+  [LiteRT](https://github.com/google-ai-edge/LiteRT) (Apache 2.0). Notices: [NOTICE.txt](app/src/main/assets/face/NOTICE.txt)
 
 Found a bug or have an idea? [Open an issue](https://github.com/riyadmondol2006/AppLock-Revived/issues).
 

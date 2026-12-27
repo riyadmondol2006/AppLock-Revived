@@ -28,6 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +42,16 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.withResumed
 import dev.riyadm.applock.R
+import dev.riyadm.applock.features.face.ui.FaceCheckScreen
+import dev.riyadm.applock.features.lockscreen.domain.PolicyUnlockGate
 import dev.riyadm.applock.services.AppLockAccessibilityService
 import dev.riyadm.applock.services.AppLockManager
 import dev.riyadm.applock.ui.theme.AppLockTheme
 
 /**
  * Hosts the system biometric prompt for the accessibility overlay (an accessibility overlay
- * window sits above the prompt, so the prompt needs an activity of its own).
+ * window sits above the prompt, so the prompt needs an activity of its own), and the face check
+ * that can come before it.
  *
  * It draws an opaque lock backdrop, tells the overlay to hide only once that backdrop is on
  * screen, and always reports back exactly once: success unlocks, anything else brings the
@@ -57,6 +63,8 @@ class TransparentBiometricActivity : FragmentActivity() {
     private var lockedPackage: String? = null
     private var appName: String? = null
     private var credentialFallback = true
+    private var faceFirst = false
+    private var checkingFace by mutableStateOf(false)
     private var authStarted = false
     private var resultDelivered = false
     private lateinit var biometricPrompt: BiometricPrompt
@@ -68,6 +76,7 @@ class TransparentBiometricActivity : FragmentActivity() {
         lockedPackage = intent.getStringExtra(EXTRA_LOCKED_PACKAGE)
         appName = intent.getStringExtra(EXTRA_APP_NAME)
         credentialFallback = intent.getBooleanExtra(EXTRA_CREDENTIAL_FALLBACK, true)
+        faceFirst = intent.getBooleanExtra(EXTRA_FACE_FIRST, false)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
@@ -106,6 +115,23 @@ class TransparentBiometricActivity : FragmentActivity() {
 
         setContent {
             AppLockTheme {
+                if (checkingFace) {
+                    FaceCheckScreen(
+                        appName = appName,
+                        fallbackAlways = credentialFallback,
+                        onAttempt = AppLockManager::reportBiometricAuthStarted,
+                        onPassed = ::onFacePassed,
+                        onFallback = { failed ->
+                            deliver(
+                                success = false,
+                                errorCode = if (failed) PolicyUnlockGate.ERROR_FACE_CHECK
+                                else BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                            )
+                            finish()
+                        }
+                    )
+                    return@AppLockTheme
+                }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     Column(
                         modifier = Modifier
@@ -166,6 +192,18 @@ class TransparentBiometricActivity : FragmentActivity() {
             finish()
             return
         }
+        if (faceFirst) checkingFace = true else showPrompt()
+    }
+
+    private fun onFacePassed() {
+        if (isFinishing || resultDelivered) return
+        checkingFace = false
+        LockScreenOverlayManager.dispatchFacePassed(token)
+        AppLockManager.reportBiometricAuthStarted()
+        showPrompt()
+    }
+
+    private fun showPrompt() {
         try {
             biometricPrompt.authenticate(buildBiometricPromptInfo(this, appName, credentialFallback))
         } catch (e: Exception) {
@@ -209,5 +247,6 @@ class TransparentBiometricActivity : FragmentActivity() {
         const val EXTRA_APP_NAME = "app_name"
         const val EXTRA_TOKEN = "overlay_token"
         const val EXTRA_CREDENTIAL_FALLBACK = "credential_fallback"
+        const val EXTRA_FACE_FIRST = "face_first"
     }
 }

@@ -44,6 +44,15 @@ class TrustedNetworkSettings(context: Context) {
 
     fun setEnabled(enabled: Boolean) = prefs.edit(commit = true) { putBoolean(KEY_ENABLED, enabled) }
 
+    /**
+     * Fingerprint and face only unlock apps while connected to one of [getNetworks]; anywhere else
+     * the credential is asked for. Works on its own, whether or not trusted Wi-Fi [isEnabled].
+     */
+    fun isBiometricLimited(): Boolean = prefs.getBoolean(KEY_BIOMETRIC_LIMITED, false)
+
+    fun setBiometricLimited(limited: Boolean) =
+        prefs.edit(commit = true) { putBoolean(KEY_BIOMETRIC_LIMITED, limited) }
+
     fun getNetworks(): List<TrustedNetwork> {
         val raw = prefs.getString(KEY_NETWORKS, null) ?: return emptyList()
         return try {
@@ -97,6 +106,7 @@ class TrustedNetworkSettings(context: Context) {
         private const val PREFS_NAME = "app_lock_settings"
         const val KEY_ENABLED = "trusted_wifi_enabled"
         const val KEY_NETWORKS = "trusted_wifi_networks"
+        const val KEY_BIOMETRIC_LIMITED = "trusted_wifi_biometric_limited"
 
         private const val FIELD_SSID = "ssid"
         private const val FIELD_BSSID = "bssid"

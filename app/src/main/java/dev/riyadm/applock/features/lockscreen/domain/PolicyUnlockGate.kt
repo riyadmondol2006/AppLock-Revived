@@ -10,6 +10,7 @@ import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockPolicy
 import dev.riyadm.applock.data.repository.AppLockRepository
 import dev.riyadm.applock.data.repository.UnlockLogRepository
+import dev.riyadm.applock.features.face.FaceUnlock
 import dev.riyadm.applock.features.lockscreen.ui.canUseBiometrics
 import kotlin.concurrent.thread
 
@@ -18,7 +19,13 @@ import kotlin.concurrent.thread
  * Call once per lock-screen session, off the composition.
  */
 fun Context.resolvedLockPolicy(packageName: String): AppLockPolicy =
-    appLockRepository().policyFor(packageName).resolve(biometricAvailable = canUseBiometrics())
+    appLockRepository().policyFor(packageName).resolveOn(this)
+
+/** [AppLockPolicy.resolve] with what this phone can do right now. */
+fun AppLockPolicy.resolveOn(context: Context): AppLockPolicy = resolve(
+    biometricAvailable = context.canUseBiometrics(),
+    faceAvailable = !requireFace || FaceUnlock(context).isReady
+)
 
 /**
  * Sequencing of the two factors for one lock-screen session. The host routes every biometric and
@@ -31,6 +38,8 @@ fun Context.resolvedLockPolicy(packageName: String): AppLockPolicy =
  * - Two-step: biometrics first, then the credential; both are required. A biometric lockout
  *   doesn't skip a factor, it only delays it. If biometrics are unusable when the session starts,
  *   [AppLockPolicy.resolve] has already turned the policy into credential only.
+ * - Face first ([AppLockPolicy.requireFace]): biometrics only count after [onFacePassed], once per
+ *   face. If the face can't be confirmed, the credential is offered instead.
  */
 @Stable
 class PolicyUnlockGate(val policy: AppLockPolicy) {
@@ -39,6 +48,9 @@ class PolicyUnlockGate(val policy: AppLockPolicy) {
         private set
     var credentialPassed by mutableStateOf(false)
         private set
+
+    /** The owner's face was just seen, so the next biometric result counts. */
+    private var facePassed = false
 
     /** Biometric-only session where biometrics failed hard; the credential is offered instead. */
     var credentialFallback by mutableStateOf(false)
@@ -79,9 +91,17 @@ class PolicyUnlockGate(val policy: AppLockPolicy) {
     fun isBiometricBlocked(remainingLockoutMs: Long): Boolean =
         biometricWaitsForLockout && remainingLockoutMs > 0
 
+    /** The face check has to run before the biometric prompt is shown. */
+    val needsFace: Boolean
+        get() = policy.requireFace && !facePassed
+
+    fun onFacePassed() {
+        facePassed = true
+    }
+
     /** Returns true when the app may be unlocked now. */
     fun onBiometricSucceeded(): Boolean {
-        if (!policy.allowBiometric) return false
+        if (!policy.allowBiometric || needsFace) return false
         biometricPassed = true
         return isSatisfied
     }
@@ -94,6 +114,8 @@ class PolicyUnlockGate(val policy: AppLockPolicy) {
     }
 
     fun onBiometricError(errorCode: Int) {
+        // Whoever tries again may be somebody else.
+        facePassed = false
         if (policy.allowBiometric && !policy.allowCredential && !policy.requireBoth &&
             errorCode in HARD_BIOMETRIC_ERRORS
         ) {
@@ -127,8 +149,12 @@ class PolicyUnlockGate(val policy: AppLockPolicy) {
         return unlocked
     }
 
-    private companion object {
-        val HARD_BIOMETRIC_ERRORS = setOf(
+    companion object {
+        /** The face check ran and didn't recognise the owner, or the camera couldn't be used. */
+        const val ERROR_FACE_CHECK = 10_001
+
+        private val HARD_BIOMETRIC_ERRORS = setOf(
+            ERROR_FACE_CHECK,
             BiometricPrompt.ERROR_HW_UNAVAILABLE,
             BiometricPrompt.ERROR_UNABLE_TO_PROCESS,
             BiometricPrompt.ERROR_NO_SPACE,

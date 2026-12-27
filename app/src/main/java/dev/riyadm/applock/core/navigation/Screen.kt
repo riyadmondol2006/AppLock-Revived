@@ -24,6 +24,8 @@ sealed class Screen(val route: String) {
         val pattern = "trusted_networks?$ARG_TAB={$ARG_TAB}"
         fun route(tab: String) = "trusted_networks?$ARG_TAB=$tab"
     }
+    /** Setting up, or replacing, the face for "Face, then fingerprint". */
+    object FaceSetup : Screen("face_setup")
     object IntruderPhotos : Screen("intruder_photos")
     object HideNotificationsApps : Screen("hide_notifications_apps")
     /** Entering a recovery code; reached from the in-app lock screen, before authentication. */

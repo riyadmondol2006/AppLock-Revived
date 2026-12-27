@@ -84,6 +84,17 @@ android {
     androidResources {
         // Lets users pick the app language in system settings (Android 13+)
         generateLocaleConfig = true
+        // The face check's networks are read straight from the APK
+        noCompress += "tflite"
+    }
+
+    packaging {
+        jniLibs {
+            // Compressed, the face check's library makes the download 8 MB smaller
+            useLegacyPackaging = true
+            // Only 32-bit Intel emulators would use it; there the face check is not offered
+            excludes += "lib/x86/libtensorflowlite_jni.so"
+        }
     }
 
     lint {
@@ -127,6 +138,8 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.profileinstaller)
+    // Runs the face check's networks on the phone's processor
+    implementation(libs.litert)
 
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)

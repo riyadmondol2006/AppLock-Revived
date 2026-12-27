@@ -196,6 +196,16 @@ private fun LazyListScope.settingsCategoryItems(category: SettingsCategory, c: S
 
         SettingsCategory.LockScreen -> {
             item(key = "lock_screen", contentType = "section") { LockScreenSection(c.state, c.biometricAvailable) }
+            item(key = "fingerprint_rules", contentType = "section") {
+                FingerprintRulesSection(
+                    biometricsOn = c.biometricAvailable && c.state.biometricAuth,
+                    snackbarHostState = c.snackbarHostState,
+                    onSetUpFace = dropUnlessResumed { c.navController.navigate(Screen.FaceSetup.route) },
+                    onOpenTrustedNetworks = dropUnlessResumed {
+                        c.navController.navigate(Screen.TrustedNetworks.route)
+                    }
+                )
+            }
             item(key = "security", contentType = "section") {
                 SecuritySection(
                     state = c.state,

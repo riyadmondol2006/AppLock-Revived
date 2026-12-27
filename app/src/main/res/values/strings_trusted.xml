@@ -25,6 +25,13 @@
     <string name="trusted_screen_subtitle_on">On · apps lock normally here</string>
     <string name="trusted_screen_subtitle_off">Trusted Wi-Fi is off</string>
     <string name="trusted_master_switch">Use trusted Wi-Fi</string>
+    <string name="trusted_biometric_title">Fingerprint only on trusted Wi-Fi</string>
+    <string name="trusted_biometric_desc_off">Away from the networks you trust, ask for your PIN, pattern or password. Fingerprint and face don\'t unlock apps there</string>
+    <string name="trusted_biometric_desc_no_networks">On, but no network is saved yet, so fingerprint and face are off everywhere. Trust a network below</string>
+    <string name="trusted_biometric_desc_away">On. Fingerprint and face are off right now, because you\'re not on a trusted network</string>
+    <string name="trusted_biometric_desc_here">On. You\'re on a trusted network, so fingerprint and face work</string>
+    <string name="trusted_screen_subtitle_biometric">Decides when the fingerprint works</string>
+    <string name="trusted_current_biometric">Trusted. Fingerprint and face unlock work here</string>
     <string name="trusted_current_header">Current network</string>
     <string name="trusted_current_not_connected">Not connected to Wi-Fi</string>
     <string name="trusted_current_unknown">Connected to Wi-Fi</string>

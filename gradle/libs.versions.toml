@@ -15,6 +15,7 @@ material3 = "1.5.0-beta01"
 materialIconsCore = "1.7.8"
 navigationCompose = "2.10.2"
 profileinstaller = "1.4.1"
+litert = "1.4.2"
 junit = "4.13.2"
 robolectric = "4.17"
 truth = "1.4.5"
@@ -33,6 +34,7 @@ androidx-compose-bom = { group = "androidx.compose", name = "compose-bom-alpha",
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }

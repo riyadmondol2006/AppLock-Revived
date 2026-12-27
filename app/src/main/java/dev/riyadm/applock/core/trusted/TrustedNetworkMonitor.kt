@@ -101,6 +101,14 @@ object TrustedNetworkMonitor {
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
+    private val _biometricAllowed = MutableStateFlow(true)
+
+    /**
+     * Whether biometrics may unlock apps on the current connection, for lock screens that are up.
+     * Decide with [mayUseBiometrics]: this only says when to ask again.
+     */
+    val biometricAllowed: StateFlow<Boolean> = _biometricAllowed.asStateFlow()
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceOwners: MutableSet<Any> = Collections.newSetFromMap(IdentityHashMap())
     private val viewers: MutableSet<Any> = Collections.newSetFromMap(IdentityHashMap())
@@ -152,6 +160,13 @@ object TrustedNetworkMonitor {
     @Volatile
     private var lastVerifiedAt = 0L
 
+    /** Connected to a saved network, whether or not that relaxes locking. */
+    @Volatile
+    private var onSavedNetwork = false
+
+    @Volatile
+    private var savedNetworkVerifiedAt = 0L
+
     /** Main thread only: the last value [update] published, used to detect loss of trust. */
     private var reportedTrusted = false
 
@@ -165,7 +180,7 @@ object TrustedNetworkMonitor {
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TrustedNetworkSettings.KEY_ENABLED || key == TrustedNetworkSettings.KEY_NETWORKS ||
-            key == null || key in NetworkProfileSettings.WATCHED_KEYS || key in TrustedBluetoothSettings.WATCHED_KEYS
+            key == TrustedNetworkSettings.KEY_BIOMETRIC_LIMITED || key == null || key in NetworkProfileSettings.WATCHED_KEYS || key in TrustedBluetoothSettings.WATCHED_KEYS
         ) {
             runOnMain { update() }
         }
@@ -274,6 +289,30 @@ object TrustedNetworkMonitor {
         }
     }
 
+    /**
+     * True only on a saved Wi-Fi network whose name can be read right now. False while nothing
+     * follows the connection, so "fingerprint only on trusted Wi-Fi" asks for the credential then.
+     */
+    fun mayUseBiometrics(): Boolean {
+        if (!onSavedNetwork) return false
+        return try {
+            val context = appContext ?: return false
+            val now = SystemClock.elapsedRealtime()
+            if (now - savedNetworkVerifiedAt >= REVERIFY_MS) {
+                if (locationProblem(context) != null) {
+                    onSavedNetwork = false
+                    runOnMain { update() }
+                    return false
+                }
+                savedNetworkVerifiedAt = now
+            }
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Network check failed", e)
+            false
+        }
+    }
+
     private fun invalidate() {
         trusted = false
         runOnMain { update() }
@@ -294,11 +333,12 @@ object TrustedNetworkMonitor {
         val currentProfileSettings = profileSettings ?: return
         val currentBluetoothSettings = bluetoothSettings ?: return
         var listening = false
+        val biometricLimited = currentSettings.isBiometricLimited()
         val wifiStatus = try {
             val enabled = currentSettings.isEnabled()
             val profilesEnabled = currentProfileSettings.isEnabled()
             val active = viewers.isNotEmpty() ||
-                ((enabled || profilesEnabled) && serviceOwners.isNotEmpty())
+                ((enabled || profilesEnabled || biometricLimited) && serviceOwners.isNotEmpty())
             if (active) startListening(context) else stopListening(context)
             listening = active
             if (active) computeStatus(context, enabled, currentSettings) else Status(enabled = enabled)
@@ -320,6 +360,10 @@ object TrustedNetworkMonitor {
         bluetoothTrusted = nowBluetooth
         bluetoothAddress = if (nowBluetooth) newStatus.bluetooth.matchedDevice?.address else null
         trusted = nowTrusted
+        savedNetworkVerifiedAt = SystemClock.elapsedRealtime()
+        onSavedNetwork = listening && newStatus.problem == null && newStatus.matchedNetwork != null
+        val biometricChanged = _biometricAllowed.value != (!biometricLimited || onSavedNetwork)
+        _biometricAllowed.value = !biometricLimited || onSavedNetwork
         _status.value = newStatus
         try {
             NetworkProfileSwitcher.onStatus(context, newStatus, listening, currentProfileSettings)
@@ -342,9 +386,10 @@ object TrustedNetworkMonitor {
             // Apps are not closed: losing Wi-Fi for a moment must not force-stop the app in use.
             AppLockManager.lockAllNow(closeApps = false)
         }
-        if (!wasTrusted && nowTrusted) {
-            // A lock that is on screen right now has lost its reason; nothing else would make
-            // the accessibility service look again until a window changes.
+        if ((!wasTrusted && nowTrusted) || biometricChanged) {
+            // A lock that is on screen right now has lost its reason, or is to be opened in another
+            // way; nothing else would make the accessibility service look again until a window
+            // changes.
             AppLockAccessibilityService.recheckForegroundApp()
         }
     }

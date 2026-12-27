@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Setting -->
+    <string name="fingerprint_rules_title">When the fingerprint is enough</string>
+    <string name="fingerprint_rules_wifi_on">On. Elsewhere your PIN, pattern or password is needed</string>
+    <string name="face_title">Face, then fingerprint</string>
+    <string name="face_desc_off">Before the fingerprint counts, the front camera checks that it\'s you and that you\'re awake</string>
+    <string name="face_desc_on">On. Look at the phone and blink, then use your fingerprint</string>
+    <string name="face_desc_no_camera">On, but the camera isn\'t allowed. Until it is, only your PIN, pattern or password unlocks</string>
+    <string name="face_desc_needs_biometrics">Turn on biometric unlock to use this</string>
+    <string name="face_desc_unsupported">This device has no usable front camera</string>
+    <string name="face_redo_title">Set up your face again</string>
+    <string name="face_redo_desc">If you aren\'t recognised well, for example with new glasses</string>
+    <string name="face_delete_title">Delete face data</string>
+    <string name="face_delete_desc">Also turns the face check off</string>
+    <string name="face_deleted">Face data deleted</string>
+
+    <!-- Setup -->
+    <string name="face_setup_text">Apps then open only after two checks: your face first, your fingerprint second.</string>
+    <string name="face_setup_point_awake">Your eyes have to be open, and you have to blink once. So nobody can use your face and finger while you sleep, or hold up a photo of you.</string>
+    <string name="face_setup_point_fallback">If you aren\'t recognised, for example in the dark or with a mask, your PIN, pattern or password still works.</string>
+    <string name="face_setup_point_private">Everything happens on this phone. App Lock Revived keeps no photo, only encrypted numbers that describe your face, and never sends or backs them up.</string>
+    <string name="face_setup_limits">This is an extra check, not a bank-grade face scanner: a normal camera can be fooled, for example by a good video of you or by a twin. That\'s why your fingerprint is always needed as well. Apps set to “Two-step” skip the face, because they ask for your fingerprint and your PIN, pattern or password anyway.</string>
+    <string name="face_setup_camera_denied">The camera isn\'t allowed. Allow it to set up your face.</string>
+    <string name="face_setup_start">Set up my face</string>
+    <string name="face_setup_step">Step %1$d of %2$d</string>
+    <string name="face_setup_front">Look straight at the phone</string>
+    <string name="face_setup_side">Turn your head a little to one side</string>
+    <string name="face_setup_other_side">Now a little to the other side</string>
+    <string name="face_setup_close_eyes">Look straight and close your eyes for two seconds</string>
+    <string name="face_setup_try">Now try it</string>
+    <string name="face_setup_restart">Start over</string>
+    <string name="face_setup_save_failed">Your face couldn\'t be saved on this phone. Nothing was turned on.</string>
+
+    <!-- Hints -->
+    <string name="face_hint_no_face">No face in view</string>
+    <string name="face_hint_closer">Move the phone closer</string>
+    <string name="face_hint_dark">Too dark. Turn towards some light</string>
+    <string name="face_hint_straight">Look straight at the phone</string>
+    <string name="face_hint_turn_less">A little less</string>
+    <string name="face_hint_open_eyes">Open your eyes</string>
+    <string name="face_hint_other_person">This looks like someone else. Only one person can be set up</string>
+    <string name="face_hint_eyes_unclear">Your eyes don\'t look closed. Try with more light, or without glasses</string>
+
+    <!-- Check on the lock screen -->
+    <string name="face_check_look">Look at the phone</string>
+    <string name="face_check_blink">Blink once</string>
+    <string name="face_check_unknown">Not recognised</string>
+    <string name="face_check_passed">Now your fingerprint</string>
+    <string name="face_check_failed">Couldn\'t confirm that it\'s you</string>
+    <string name="face_check_unavailable">The front camera can\'t be used right now</string>
+    <string name="face_check_again">Try again</string>
+</resources>

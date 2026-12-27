@@ -7,8 +7,11 @@ import dev.riyadm.applock.core.pause.PauseWindow
 import dev.riyadm.applock.core.pause.ProtectionPause
 import dev.riyadm.applock.core.systemlock.SystemComponents
 import dev.riyadm.applock.core.tile.ProfileTileService
+import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
+import dev.riyadm.applock.core.trusted.TrustedNetworkSettings
 import dev.riyadm.applock.core.update.UpdateCheckJobService
 import dev.riyadm.applock.data.manager.BackendServiceManager
+import dev.riyadm.applock.features.face.FaceUnlock
 import dev.riyadm.applock.features.intruder.capture.IntruderCapture
 import dev.riyadm.applock.features.notifications.AppHideMode
 import dev.riyadm.applock.services.AppLockManager
@@ -25,11 +28,17 @@ class AppLockRepository(private val context: Context) {
     private val backendServiceManager = BackendServiceManager()
     val unlockLog = UnlockLogRepository(context)
     val profiles = LockProfilesRepository(context)
+    private val trustedNetworks = TrustedNetworkSettings(context)
+    private val faceUnlock = FaceUnlock(context)
     val appPolicies = AppPolicyRepository(
         context,
         globalBiometricEnabled = ::isBiometricAuthEnabled,
         globalAutoPrompt = ::isBiometricAutoPromptEnabled,
-        profileLevel = profiles::activeSecurityLevel
+        profileLevel = profiles::activeSecurityLevel,
+        biometricAllowedHere = {
+            !trustedNetworks.isBiometricLimited() || TrustedNetworkMonitor.mayUseBiometrics()
+        },
+        faceCheckEnabled = faceUnlock::isEnabled
     )
 
     fun getLockedApps(): Set<String> = lockedAppsRepository.getLockedApps()

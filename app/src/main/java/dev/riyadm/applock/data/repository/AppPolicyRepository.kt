@@ -40,23 +40,27 @@ data class AppLockPolicy(
     val allowCredential: Boolean,
     val requireBoth: Boolean,
     val autoPromptBiometric: Boolean,
+    /** Biometrics only count after the camera has seen the owner's face with open eyes. */
+    val requireFace: Boolean = false,
 ) {
     /** True when the credential input is hidden until biometrics fail or turn out to be unusable. */
     val biometricFirst: Boolean get() = allowBiometric && (!allowCredential || requireBoth)
 
     /**
      * Adjusts the policy to what the device can do right now. Without usable biometrics the
-     * credential is always required.
+     * credential is always required, also when only the face that has to come first can't be
+     * checked.
      */
-    fun resolve(biometricAvailable: Boolean): AppLockPolicy =
-        if (biometricAvailable || !allowBiometric) {
+    fun resolve(biometricAvailable: Boolean, faceAvailable: Boolean = true): AppLockPolicy =
+        if (!allowBiometric || (biometricAvailable && (faceAvailable || !requireFace))) {
             this
         } else {
             copy(
                 allowBiometric = false,
                 allowCredential = true,
                 requireBoth = false,
-                autoPromptBiometric = false
+                autoPromptBiometric = false,
+                requireFace = false
             )
         }
 
@@ -110,6 +114,8 @@ class AppPolicyRepository(
     private val globalBiometricEnabled: () -> Boolean,
     private val globalAutoPrompt: () -> Boolean,
     private val profileLevel: () -> SecurityLevel = { SecurityLevel.DEFAULT },
+    private val biometricAllowedHere: () -> Boolean = { true },
+    private val faceCheckEnabled: () -> Boolean = { false },
 ) {
     private val ownPackage = context.packageName
 
@@ -161,7 +167,16 @@ class AppPolicyRepository(
     fun levelFor(packageName: String): SecurityLevel = _levels.value[packageName] ?: SecurityLevel.DEFAULT
 
     fun policyFor(packageName: String): AppLockPolicy {
-        val policy = AppLockPolicy.from(effectiveLevel(packageName), globalBiometricEnabled(), globalAutoPrompt())
+        val level = effectiveLevel(packageName).let {
+            // Away from the trusted networks a fingerprint on its own isn't enough. Two-step stays
+            // as it is, because it asks for the credential anyway.
+            if (it != SecurityLevel.TWO_STEP && !biometricAllowedHere()) SecurityLevel.CREDENTIAL_ONLY else it
+        }
+        val policy = AppLockPolicy.from(level, globalBiometricEnabled(), globalAutoPrompt()).let {
+            // The face guards a fingerprint that opens an app on its own. With two-step the
+            // credential does that already.
+            if (it.allowBiometric && !it.requireBoth && faceCheckEnabled()) it.copy(requireFace = true) else it
+        }
         // App Lock itself always takes the credential too. With a sensor that is there but no longer
         // reads anything, the lock screens never fall back to it, and the owner couldn't get in.
         return if (packageName == ownPackage) policy.copy(allowCredential = true) else policy

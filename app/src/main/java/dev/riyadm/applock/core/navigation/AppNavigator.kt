@@ -33,6 +33,7 @@ import androidx.navigation.navArgument
 import dev.riyadm.applock.AppLockApplication
 import dev.riyadm.applock.R
 import dev.riyadm.applock.core.schedule.ScheduleProfileSwitcher
+import dev.riyadm.applock.core.trusted.TrustedNetworkMonitor
 import dev.riyadm.applock.core.utils.LogUtils
 import dev.riyadm.applock.core.utils.appLockRepository
 import dev.riyadm.applock.data.repository.AppLockRepository
@@ -40,6 +41,8 @@ import dev.riyadm.applock.data.repository.LockProfilesState
 import dev.riyadm.applock.features.antiuninstall.ui.AntiUninstallScreen
 import dev.riyadm.applock.features.appintro.ui.AppIntroScreen
 import dev.riyadm.applock.features.applist.ui.MainScreen
+import dev.riyadm.applock.features.face.ui.FaceCheckScreen
+import dev.riyadm.applock.features.face.ui.FaceSetupScreen
 import dev.riyadm.applock.features.history.ui.UnlockHistoryScreen
 import dev.riyadm.applock.features.lockscreen.domain.PolicyUnlockGate
 import dev.riyadm.applock.features.lockscreen.domain.resolvedLockPolicy
@@ -154,6 +157,10 @@ fun AppNavHost(navController: NavHostController, startDestination: String, inApp
             TrustedNetworksScreen(navController, entry.arguments?.getString(Screen.TrustedNetworks.ARG_TAB))
         }
 
+        composable(Screen.FaceSetup.route) {
+            FaceSetupScreen(navController)
+        }
+
         composable(Screen.IntruderPhotos.route) {
             IntruderPhotosScreen(navController)
         }
@@ -225,10 +232,12 @@ private fun InAppLockScreen(navController: NavHostController, inAppLock: InAppLo
 
     SecureWindowEffect()
 
-    // A schedule or a network can switch the profile while the lock is up, and with it how App
-    // Lock is unlocked. The lock starts over then: with a new gate, and nothing entered so far.
+    // A schedule or a network can switch the profile while the lock is up, or the fingerprint on
+    // and off, and with it how App Lock is unlocked. The lock starts over then: with a new gate,
+    // and nothing entered so far.
     val profiles by repository.profiles.state.collectAsStateWithLifecycle()
-    val unlockMethod = profiles.unlockMethod
+    val biometricAllowed by TrustedNetworkMonitor.biometricAllowed.collectAsStateWithLifecycle()
+    val unlockMethod = unlockMethod(profiles, biometricAllowed)
     val firstUnlockMethod = remember { unlockMethod }
     key(unlockMethod) {
         InAppLockContent(
@@ -243,8 +252,8 @@ private fun InAppLockScreen(navController: NavHostController, inAppLock: InAppLo
 }
 
 /** What decides how App Lock itself is unlocked. */
-private val LockProfilesState.unlockMethod: String
-    get() = "${active.id}/${active.securityLevel.name}"
+private fun unlockMethod(profiles: LockProfilesState, biometricAllowed: Boolean): String =
+    "${profiles.active.id}/${profiles.active.securityLevel.name}/$biometricAllowed"
 
 /**
  * The lock screen for one [unlockMethod].
@@ -265,14 +274,23 @@ private fun InAppLockContent(
     var autoPrompted by rememberSaveable { mutableStateOf(false) }
     // Asked for every result, straight from the repository: a prompt outlives this screen, and
     // the screen itself only hears of a switch with the next frame.
-    val isCurrent = remember { { repository.profiles.state.value.unlockMethod == unlockMethod } }
+    val isCurrent = remember {
+        {
+            unlockMethod(repository.profiles.state.value, TrustedNetworkMonitor.biometricAllowed.value) == unlockMethod
+        }
+    }
     val onSuccess = remember(navController) {
         { if (isCurrent()) handleAuthenticationSuccess(navController, inAppLock) }
     }
     val shownPrompt = remember { mutableStateOf<BiometricPrompt?>(null) }
-    val onBiometric = remember(activity, gate) {
+    var checkingFace by remember { mutableStateOf(false) }
+    val onBiometric: () -> Unit = remember(activity, gate) {
         {
-            shownPrompt.value = showInAppBiometricPrompt(activity, repository, gate, isCurrent, onSuccess)
+            if (gate.needsFace) {
+                if (!gate.isBiometricBlocked(repository.getRemainingLockoutMs())) checkingFace = true
+            } else {
+                shownPrompt.value = showInAppBiometricPrompt(activity, repository, gate, isCurrent, onSuccess)
+            }
         }
     }
     // Only App Lock's own lock screen offers recovery; other apps' lock screens never do.
@@ -301,6 +319,25 @@ private fun InAppLockContent(
             autoPrompted = true
             onBiometric()
         }
+    }
+
+    if (checkingFace) {
+        FaceCheckScreen(
+            appName = stringResource(R.string.app_name),
+            fallbackAlways = !gate.policy.biometricFirst,
+            onPassed = {
+                checkingFace = false
+                gate.onFacePassed()
+                onBiometric()
+            },
+            onFallback = { failed ->
+                checkingFace = false
+                gate.onBiometricError(
+                    if (failed) PolicyUnlockGate.ERROR_FACE_CHECK else BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                )
+            }
+        )
+        return
     }
 
     LockScreen(
