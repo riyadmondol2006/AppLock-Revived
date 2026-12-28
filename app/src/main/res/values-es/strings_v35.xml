@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Cuándo basta con la huella</string>
+    <string name="fingerprint_rules_wifi_on">Activado. En otros lugares hace falta tu PIN, patrón o contraseña</string>
+    <string name="face_title">Rostro y después huella</string>
+    <string name="face_desc_off">Antes de aceptar la huella, la cámara frontal comprueba que eres tú y que estás despierto</string>
+    <string name="face_desc_on">Activado. Mira el teléfono y parpadea; después usa tu huella</string>
+    <string name="face_desc_no_camera">Activado, pero la cámara no está permitida. Hasta entonces solo desbloquean tu PIN, patrón o contraseña</string>
+    <string name="face_desc_needs_biometrics">Activa el desbloqueo biométrico para usar esto</string>
+    <string name="face_desc_unsupported">Este dispositivo no tiene una cámara frontal utilizable</string>
+    <string name="face_redo_title">Volver a configurar tu rostro</string>
+    <string name="face_redo_desc">Si no se te reconoce bien, por ejemplo con gafas nuevas</string>
+    <string name="face_delete_title">Eliminar los datos del rostro</string>
+    <string name="face_delete_desc">También desactiva la comprobación del rostro</string>
+    <string name="face_deleted">Datos del rostro eliminados</string>
+    <string name="face_setup_text">Las aplicaciones se abrirán solo después de dos comprobaciones: primero tu rostro y luego tu huella.</string>
+    <string name="face_setup_point_awake">Debes tener los ojos abiertos y parpadear una vez. Así nadie puede usar tu rostro y tu dedo mientras duermes, ni mostrar una foto tuya.</string>
+    <string name="face_setup_point_fallback">Si no se te reconoce, por ejemplo a oscuras o con mascarilla, tu PIN, patrón o contraseña sigue funcionando.</string>
+    <string name="face_setup_point_private">Todo ocurre en este teléfono. App Lock Revived no guarda ninguna foto, solo números cifrados que describen tu rostro, y nunca los envía ni los incluye en copias de seguridad.</string>
+    <string name="face_setup_limits">Es una comprobación adicional, no un escáner facial de nivel bancario: una cámara normal se puede engañar, por ejemplo con un buen vídeo tuyo o con un gemelo. Por eso siempre hace falta también tu huella. Las aplicaciones en «Dos pasos» omiten el rostro, porque ya piden tu huella y tu PIN, patrón o contraseña.</string>
+    <string name="face_setup_camera_denied">La cámara no está permitida. Permítela para configurar tu rostro.</string>
+    <string name="face_setup_start">Configurar mi rostro</string>
+    <string name="face_setup_step">Paso %1$d de %2$d</string>
+    <string name="face_setup_front">Mira de frente al teléfono</string>
+    <string name="face_setup_side">Gira un poco la cabeza hacia un lado</string>
+    <string name="face_setup_other_side">Ahora un poco hacia el otro lado</string>
+    <string name="face_setup_close_eyes">Mira de frente y cierra los ojos durante dos segundos</string>
+    <string name="face_setup_try">Ahora pruébalo</string>
+    <string name="face_setup_restart">Empezar de nuevo</string>
+    <string name="face_setup_save_failed">No se pudo guardar tu rostro en este teléfono. No se activó nada.</string>
+    <string name="face_hint_no_face">No se ve ningún rostro</string>
+    <string name="face_hint_closer">Acerca el teléfono</string>
+    <string name="face_hint_dark">Demasiado oscuro. Gírate hacia la luz</string>
+    <string name="face_hint_straight">Mira de frente al teléfono</string>
+    <string name="face_hint_turn_less">Un poco menos</string>
+    <string name="face_hint_open_eyes">Abre los ojos</string>
+    <string name="face_hint_other_person">Parece otra persona. Solo se puede configurar una</string>
+    <string name="face_hint_eyes_unclear">Tus ojos no parecen cerrados. Prueba con más luz o sin gafas</string>
+    <string name="face_check_look">Mira el teléfono</string>
+    <string name="face_check_blink">Parpadea una vez</string>
+    <string name="face_check_unknown">No reconocido</string>
+    <string name="face_check_passed">Ahora tu huella</string>
+    <string name="face_check_failed">No se pudo confirmar que eres tú</string>
+    <string name="face_check_unavailable">La cámara frontal no se puede usar ahora mismo</string>
+    <string name="face_check_again">Intentar de nuevo</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Huella solo en Wi-Fi de confianza</string>
+    <string name="trusted_biometric_desc_off">Fuera de las redes en las que confías, pedir tu PIN, patrón o contraseña. La huella y el rostro no desbloquean aplicaciones allí</string>
+    <string name="trusted_biometric_desc_no_networks">Activado, pero aún no hay ninguna red guardada, así que la huella y el rostro están desactivados en todas partes. Confía en una red abajo</string>
+    <string name="trusted_biometric_desc_away">Activado. La huella y el rostro no funcionan ahora porque no estás en una red de confianza</string>
+    <string name="trusted_biometric_desc_here">Activado. Estás en una red de confianza, así que la huella y el rostro funcionan</string>
+    <string name="trusted_screen_subtitle_biometric">Decide cuándo funciona la huella</string>
+    <string name="trusted_current_biometric">De confianza. Aquí funciona el desbloqueo con huella y rostro</string>
+</resources>

@@ -1,0 +1,4 @@
+- Face, then fingerprint (optional): the front camera checks that it's you, with open eyes and one blink, before your fingerprint counts. Runs only on your phone.
+- Fingerprint only on trusted Wi-Fi (optional): anywhere else your PIN, pattern or password is needed.
+- Both are in Settings, Lock screen & security.
+- The download is larger now (16 MB) because of the face recognition.

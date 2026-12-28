@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Quand l\'empreinte suffit</string>
+    <string name="fingerprint_rules_wifi_on">Activé. Ailleurs, votre code PIN, schéma ou mot de passe est nécessaire</string>
+    <string name="face_title">Visage, puis empreinte</string>
+    <string name="face_desc_off">Avant d\'accepter l\'empreinte, la caméra avant vérifie que c\'est bien vous et que vous êtes éveillé</string>
+    <string name="face_desc_on">Activé. Regardez le téléphone et clignez des yeux, puis utilisez votre empreinte</string>
+    <string name="face_desc_no_camera">Activé, mais la caméra n\'est pas autorisée. En attendant, seul votre code PIN, schéma ou mot de passe déverrouille</string>
+    <string name="face_desc_needs_biometrics">Activez le déverrouillage biométrique pour utiliser cette option</string>
+    <string name="face_desc_unsupported">Cet appareil n\'a pas de caméra avant utilisable</string>
+    <string name="face_redo_title">Configurer à nouveau votre visage</string>
+    <string name="face_redo_desc">Si vous êtes mal reconnu, par exemple avec de nouvelles lunettes</string>
+    <string name="face_delete_title">Supprimer les données du visage</string>
+    <string name="face_delete_desc">Désactive aussi la vérification du visage</string>
+    <string name="face_deleted">Données du visage supprimées</string>
+    <string name="face_setup_text">Les applications ne s\'ouvrent alors qu\'après deux vérifications : d\'abord votre visage, puis votre empreinte.</string>
+    <string name="face_setup_point_awake">Vos yeux doivent être ouverts et vous devez cligner une fois. Personne ne peut donc utiliser votre visage et votre doigt pendant votre sommeil, ni présenter une photo de vous.</string>
+    <string name="face_setup_point_fallback">Si vous n\'êtes pas reconnu, par exemple dans le noir ou avec un masque, votre code PIN, schéma ou mot de passe fonctionne toujours.</string>
+    <string name="face_setup_point_private">Tout se passe sur ce téléphone. App Lock Revived ne garde aucune photo, seulement des nombres chiffrés qui décrivent votre visage, et ne les envoie ni ne les sauvegarde jamais.</string>
+    <string name="face_setup_limits">C\'est une vérification supplémentaire, pas un scanner facial de niveau bancaire : une caméra ordinaire peut être trompée, par exemple par une bonne vidéo de vous ou par un jumeau. C\'est pourquoi votre empreinte est toujours nécessaire aussi. Les applications en « Double vérification » ignorent le visage, car elles demandent déjà votre empreinte et votre code PIN, schéma ou mot de passe.</string>
+    <string name="face_setup_camera_denied">La caméra n\'est pas autorisée. Autorisez-la pour configurer votre visage.</string>
+    <string name="face_setup_start">Configurer mon visage</string>
+    <string name="face_setup_step">Étape %1$d sur %2$d</string>
+    <string name="face_setup_front">Regardez le téléphone bien en face</string>
+    <string name="face_setup_side">Tournez un peu la tête d\'un côté</string>
+    <string name="face_setup_other_side">Maintenant un peu de l\'autre côté</string>
+    <string name="face_setup_close_eyes">Regardez en face et fermez les yeux pendant deux secondes</string>
+    <string name="face_setup_try">Essayez maintenant</string>
+    <string name="face_setup_restart">Recommencer</string>
+    <string name="face_setup_save_failed">Votre visage n\'a pas pu être enregistré sur ce téléphone. Rien n\'a été activé.</string>
+    <string name="face_hint_no_face">Aucun visage visible</string>
+    <string name="face_hint_closer">Rapprochez le téléphone</string>
+    <string name="face_hint_dark">Trop sombre. Tournez-vous vers la lumière</string>
+    <string name="face_hint_straight">Regardez le téléphone bien en face</string>
+    <string name="face_hint_turn_less">Un peu moins</string>
+    <string name="face_hint_open_eyes">Ouvrez les yeux</string>
+    <string name="face_hint_other_person">On dirait quelqu\'un d\'autre. Une seule personne peut être configurée</string>
+    <string name="face_hint_eyes_unclear">Vos yeux ne semblent pas fermés. Essayez avec plus de lumière ou sans lunettes</string>
+    <string name="face_check_look">Regardez le téléphone</string>
+    <string name="face_check_blink">Clignez une fois des yeux</string>
+    <string name="face_check_unknown">Non reconnu</string>
+    <string name="face_check_passed">Maintenant votre empreinte</string>
+    <string name="face_check_failed">Impossible de confirmer que c\'est vous</string>
+    <string name="face_check_unavailable">La caméra avant est inutilisable pour le moment</string>
+    <string name="face_check_again">Réessayer</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Empreinte seulement sur un Wi-Fi de confiance</string>
+    <string name="trusted_biometric_desc_off">Hors de vos réseaux de confiance, demander votre code PIN, schéma ou mot de passe. L\'empreinte et le visage n\'y déverrouillent aucune application</string>
+    <string name="trusted_biometric_desc_no_networks">Activé, mais aucun réseau n\'est encore enregistré : l\'empreinte et le visage sont désactivés partout. Faites confiance à un réseau ci-dessous</string>
+    <string name="trusted_biometric_desc_away">Activé. L\'empreinte et le visage sont désactivés en ce moment, car vous n\'êtes pas sur un réseau de confiance</string>
+    <string name="trusted_biometric_desc_here">Activé. Vous êtes sur un réseau de confiance : l\'empreinte et le visage fonctionnent</string>
+    <string name="trusted_screen_subtitle_biometric">Décide quand l\'empreinte fonctionne</string>
+    <string name="trusted_current_biometric">De confiance. Le déverrouillage par empreinte et visage fonctionne ici</string>
+</resources>

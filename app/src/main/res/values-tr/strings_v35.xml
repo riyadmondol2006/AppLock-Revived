@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Parmak izi ne zaman yeterli</string>
+    <string name="fingerprint_rules_wifi_on">Açık. Başka yerlerde PIN, desen veya şifreniz gerekir</string>
+    <string name="face_title">Önce yüz, sonra parmak izi</string>
+    <string name="face_desc_off">Parmak izi kabul edilmeden önce ön kamera bunun siz olduğunuzu ve uyanık olduğunuzu kontrol eder</string>
+    <string name="face_desc_on">Açık. Telefona bakıp göz kırpın, sonra parmak izinizi kullanın</string>
+    <string name="face_desc_no_camera">Açık, ancak kameraya izin verilmemiş. İzin verilene kadar yalnızca PIN, desen veya şifreniz kilidi açar</string>
+    <string name="face_desc_needs_biometrics">Bunu kullanmak için biyometrik kilit açmayı etkinleştirin</string>
+    <string name="face_desc_unsupported">Bu cihazda kullanılabilir bir ön kamera yok</string>
+    <string name="face_redo_title">Yüzünüzü yeniden ayarlayın</string>
+    <string name="face_redo_desc">İyi tanınmıyorsanız, örneğin yeni gözlükle</string>
+    <string name="face_delete_title">Yüz verilerini sil</string>
+    <string name="face_delete_desc">Yüz kontrolünü de kapatır</string>
+    <string name="face_deleted">Yüz verileri silindi</string>
+    <string name="face_setup_text">Uygulamalar ancak iki kontrolden sonra açılır: önce yüzünüz, sonra parmak iziniz.</string>
+    <string name="face_setup_point_awake">Gözleriniz açık olmalı ve bir kez göz kırpmalısınız. Böylece siz uyurken kimse yüzünüzü ve parmağınızı kullanamaz veya bir fotoğrafınızı gösteremez.</string>
+    <string name="face_setup_point_fallback">Tanınmazsanız, örneğin karanlıkta veya maskeyle, PIN, desen veya şifreniz çalışmaya devam eder.</string>
+    <string name="face_setup_point_private">Her şey bu telefonda gerçekleşir. App Lock Revived fotoğraf saklamaz, yalnızca yüzünüzü tanımlayan şifrelenmiş sayılar tutar ve bunları asla göndermez veya yedeklemez.</string>
+    <string name="face_setup_limits">Bu ek bir kontroldür, banka düzeyinde bir yüz tarayıcı değildir: sıradan bir kamera, örneğin iyi bir videonuzla veya ikizinizle kandırılabilir. Bu yüzden parmak iziniz de her zaman gerekir. “İki adımlı” uygulamalar yüzü atlar, çünkü zaten parmak izinizi ve PIN, desen veya şifrenizi ister.</string>
+    <string name="face_setup_camera_denied">Kameraya izin verilmemiş. Yüzünüzü ayarlamak için izin verin.</string>
+    <string name="face_setup_start">Yüzümü ayarla</string>
+    <string name="face_setup_step">Adım %1$d / %2$d</string>
+    <string name="face_setup_front">Telefona düz bakın</string>
+    <string name="face_setup_side">Başınızı biraz bir yana çevirin</string>
+    <string name="face_setup_other_side">Şimdi biraz diğer yana</string>
+    <string name="face_setup_close_eyes">Düz bakın ve gözlerinizi iki saniye kapatın</string>
+    <string name="face_setup_try">Şimdi deneyin</string>
+    <string name="face_setup_restart">Baştan başla</string>
+    <string name="face_setup_save_failed">Yüzünüz bu telefona kaydedilemedi. Hiçbir şey açılmadı.</string>
+    <string name="face_hint_no_face">Görünürde yüz yok</string>
+    <string name="face_hint_closer">Telefonu yaklaştırın</string>
+    <string name="face_hint_dark">Çok karanlık. Işığa doğru dönün</string>
+    <string name="face_hint_straight">Telefona düz bakın</string>
+    <string name="face_hint_turn_less">Biraz daha az</string>
+    <string name="face_hint_open_eyes">Gözlerinizi açın</string>
+    <string name="face_hint_other_person">Bu başka birine benziyor. Yalnızca bir kişi ayarlanabilir</string>
+    <string name="face_hint_eyes_unclear">Gözleriniz kapalı görünmüyor. Daha fazla ışıkta veya gözlüksüz deneyin</string>
+    <string name="face_check_look">Telefona bakın</string>
+    <string name="face_check_blink">Bir kez göz kırpın</string>
+    <string name="face_check_unknown">Tanınmadı</string>
+    <string name="face_check_passed">Şimdi parmak iziniz</string>
+    <string name="face_check_failed">Siz olduğunuz doğrulanamadı</string>
+    <string name="face_check_unavailable">Ön kamera şu anda kullanılamıyor</string>
+    <string name="face_check_again">Tekrar dene</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Parmak izi yalnızca güvenilir Wi-Fi’de</string>
+    <string name="trusted_biometric_desc_off">Güvendiğiniz ağların dışında PIN, desen veya şifrenizi ister. Parmak izi ve yüz orada uygulamaların kilidini açmaz</string>
+    <string name="trusted_biometric_desc_no_networks">Açık, ancak henüz kayıtlı ağ yok; bu yüzden parmak izi ve yüz her yerde kapalı. Aşağıdan bir ağa güvenin</string>
+    <string name="trusted_biometric_desc_away">Açık. Güvenilir bir ağda olmadığınız için parmak izi ve yüz şu anda kapalı</string>
+    <string name="trusted_biometric_desc_here">Açık. Güvenilir bir ağdasınız, parmak izi ve yüz çalışıyor</string>
+    <string name="trusted_screen_subtitle_biometric">Parmak izinin ne zaman çalışacağını belirler</string>
+    <string name="trusted_current_biometric">Güvenilir. Parmak izi ve yüzle kilit açma burada çalışır</string>
+</resources>

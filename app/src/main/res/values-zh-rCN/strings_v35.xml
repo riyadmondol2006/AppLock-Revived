@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">何时只需指纹</string>
+    <string name="fingerprint_rules_wifi_on">已开启。在其他地方需要 PIN 码、图案或密码</string>
+    <string name="face_title">先人脸，后指纹</string>
+    <string name="face_desc_off">在指纹生效之前，前置摄像头会确认是你本人，并且你是醒着的</string>
+    <string name="face_desc_on">已开启。看着手机眨一下眼，然后使用指纹</string>
+    <string name="face_desc_no_camera">已开启，但未允许使用摄像头。在允许之前，只能用 PIN 码、图案或密码解锁</string>
+    <string name="face_desc_needs_biometrics">请先开启生物识别解锁</string>
+    <string name="face_desc_unsupported">此设备没有可用的前置摄像头</string>
+    <string name="face_redo_title">重新设置人脸</string>
+    <string name="face_redo_desc">如果识别效果不好，例如换了新眼镜</string>
+    <string name="face_delete_title">删除人脸数据</string>
+    <string name="face_delete_desc">同时关闭人脸检查</string>
+    <string name="face_deleted">人脸数据已删除</string>
+    <string name="face_setup_text">之后，应用需要通过两项检查才会打开：先是人脸，再是指纹。</string>
+    <string name="face_setup_point_awake">你必须睁着眼睛并眨一下眼。这样别人就无法趁你睡觉时使用你的脸和手指，也无法用你的照片蒙混过关。</string>
+    <string name="face_setup_point_fallback">如果没有识别出你，例如在黑暗中或戴着口罩时，仍可使用 PIN 码、图案或密码。</string>
+    <string name="face_setup_point_private">一切都在这部手机上进行。App Lock Revived 不保存照片，只保存描述你面部的加密数字，并且绝不会发送或备份它们。</string>
+    <string name="face_setup_limits">这是一项额外检查，不是银行级的人脸扫描：普通摄像头可能会被骗过，例如用你的高质量视频，或者双胞胎。因此始终还需要你的指纹。设为“两步验证”的应用会跳过人脸，因为它们本来就需要指纹以及 PIN 码、图案或密码。</string>
+    <string name="face_setup_camera_denied">未允许使用摄像头。请允许后再设置人脸。</string>
+    <string name="face_setup_start">设置我的人脸</string>
+    <string name="face_setup_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="face_setup_front">正视手机</string>
+    <string name="face_setup_side">把头稍微转向一侧</string>
+    <string name="face_setup_other_side">现在稍微转向另一侧</string>
+    <string name="face_setup_close_eyes">正视手机，闭上眼睛两秒钟</string>
+    <string name="face_setup_try">现在试一试</string>
+    <string name="face_setup_restart">重新开始</string>
+    <string name="face_setup_save_failed">无法在这部手机上保存人脸。没有开启任何功能。</string>
+    <string name="face_hint_no_face">没有看到人脸</string>
+    <string name="face_hint_closer">把手机拿近一些</string>
+    <string name="face_hint_dark">太暗了，请转向有光的地方</string>
+    <string name="face_hint_straight">正视手机</string>
+    <string name="face_hint_turn_less">转少一点</string>
+    <string name="face_hint_open_eyes">请睁开眼睛</string>
+    <string name="face_hint_other_person">看起来是另一个人。只能设置一个人</string>
+    <string name="face_hint_eyes_unclear">你的眼睛看起来没有闭上。请在更亮的地方或摘下眼镜再试</string>
+    <string name="face_check_look">看着手机</string>
+    <string name="face_check_blink">眨一下眼</string>
+    <string name="face_check_unknown">未识别</string>
+    <string name="face_check_passed">现在使用指纹</string>
+    <string name="face_check_failed">无法确认是你本人</string>
+    <string name="face_check_unavailable">前置摄像头目前无法使用</string>
+    <string name="face_check_again">重试</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">仅在受信任的 Wi-Fi 上使用指纹</string>
+    <string name="trusted_biometric_desc_off">离开你信任的网络后，要求输入 PIN 码、图案或密码。指纹和人脸在那里无法解锁应用</string>
+    <string name="trusted_biometric_desc_no_networks">已开启，但尚未保存任何网络，因此指纹和人脸在所有地方都不可用。请在下方信任一个网络</string>
+    <string name="trusted_biometric_desc_away">已开启。你不在受信任的网络上，指纹和人脸目前不可用</string>
+    <string name="trusted_biometric_desc_here">已开启。你在受信任的网络上，指纹和人脸可以使用</string>
+    <string name="trusted_screen_subtitle_biometric">决定指纹何时有效</string>
+    <string name="trusted_current_biometric">受信任。可在此使用指纹和人脸解锁</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Wann der Fingerabdruck reicht</string>
+    <string name="fingerprint_rules_wifi_on">An. Anderswo brauchst du PIN, Muster oder Passwort</string>
+    <string name="face_title">Gesicht, dann Fingerabdruck</string>
+    <string name="face_desc_off">Bevor der Fingerabdruck zählt, prüft die Frontkamera, ob du es bist und wach bist</string>
+    <string name="face_desc_on">An. Sieh auf das Handy und blinzle, dann nimm deinen Fingerabdruck</string>
+    <string name="face_desc_no_camera">An, aber die Kamera ist nicht erlaubt. Bis dahin entsperren nur PIN, Muster oder Passwort</string>
+    <string name="face_desc_needs_biometrics">Schalte dafür das Entsperren mit Biometrie ein</string>
+    <string name="face_desc_unsupported">Dieses Gerät hat keine nutzbare Frontkamera</string>
+    <string name="face_redo_title">Gesicht neu einrichten</string>
+    <string name="face_redo_desc">Falls du nicht gut erkannt wirst, zum Beispiel mit neuer Brille</string>
+    <string name="face_delete_title">Gesichtsdaten löschen</string>
+    <string name="face_delete_desc">Schaltet auch die Gesichtsprüfung aus</string>
+    <string name="face_deleted">Gesichtsdaten gelöscht</string>
+    <string name="face_setup_text">Apps öffnen sich dann erst nach zwei Prüfungen: zuerst dein Gesicht, dann dein Fingerabdruck.</string>
+    <string name="face_setup_point_awake">Deine Augen müssen offen sein und du musst einmal blinzeln. So kann niemand dein Gesicht und deinen Finger benutzen, während du schläfst, oder ein Foto von dir hochhalten.</string>
+    <string name="face_setup_point_fallback">Wirst du nicht erkannt, zum Beispiel im Dunkeln oder mit Maske, funktionieren PIN, Muster oder Passwort weiterhin.</string>
+    <string name="face_setup_point_private">Alles passiert auf diesem Handy. App Lock Revived behält kein Foto, nur verschlüsselte Zahlen, die dein Gesicht beschreiben, und sendet oder sichert sie nie.</string>
+    <string name="face_setup_limits">Das ist eine zusätzliche Prüfung, kein Gesichtsscanner wie bei einer Bank: Eine normale Kamera lässt sich täuschen, etwa durch ein gutes Video von dir oder einen Zwilling. Deshalb brauchst du immer auch deinen Fingerabdruck. Apps mit „Zweistufig“ überspringen das Gesicht, weil sie ohnehin Fingerabdruck und PIN, Muster oder Passwort verlangen.</string>
+    <string name="face_setup_camera_denied">Die Kamera ist nicht erlaubt. Erlaube sie, um dein Gesicht einzurichten.</string>
+    <string name="face_setup_start">Mein Gesicht einrichten</string>
+    <string name="face_setup_step">Schritt %1$d von %2$d</string>
+    <string name="face_setup_front">Sieh gerade auf das Handy</string>
+    <string name="face_setup_side">Dreh den Kopf ein wenig zur Seite</string>
+    <string name="face_setup_other_side">Jetzt ein wenig zur anderen Seite</string>
+    <string name="face_setup_close_eyes">Sieh geradeaus und schließe zwei Sekunden lang die Augen</string>
+    <string name="face_setup_try">Probiere es jetzt aus</string>
+    <string name="face_setup_restart">Neu beginnen</string>
+    <string name="face_setup_save_failed">Dein Gesicht konnte auf diesem Handy nicht gespeichert werden. Es wurde nichts eingeschaltet.</string>
+    <string name="face_hint_no_face">Kein Gesicht zu sehen</string>
+    <string name="face_hint_closer">Halte das Handy näher</string>
+    <string name="face_hint_dark">Zu dunkel. Dreh dich etwas zum Licht</string>
+    <string name="face_hint_straight">Sieh gerade auf das Handy</string>
+    <string name="face_hint_turn_less">Etwas weniger</string>
+    <string name="face_hint_open_eyes">Öffne die Augen</string>
+    <string name="face_hint_other_person">Das sieht nach jemand anderem aus. Nur eine Person kann eingerichtet werden</string>
+    <string name="face_hint_eyes_unclear">Deine Augen wirken nicht geschlossen. Versuche es mit mehr Licht oder ohne Brille</string>
+    <string name="face_check_look">Sieh auf das Handy</string>
+    <string name="face_check_blink">Blinzle einmal</string>
+    <string name="face_check_unknown">Nicht erkannt</string>
+    <string name="face_check_passed">Jetzt dein Fingerabdruck</string>
+    <string name="face_check_failed">Es ließ sich nicht bestätigen, dass du es bist</string>
+    <string name="face_check_unavailable">Die Frontkamera kann gerade nicht benutzt werden</string>
+    <string name="face_check_again">Erneut versuchen</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Fingerabdruck nur im vertrauenswürdigen Wi-Fi</string>
+    <string name="trusted_biometric_desc_off">Außerhalb deiner vertrauenswürdigen Netzwerke nach PIN, Muster oder Passwort fragen. Fingerabdruck und Gesicht entsperren dort keine Apps</string>
+    <string name="trusted_biometric_desc_no_networks">An, aber es ist noch kein Netzwerk gespeichert, daher sind Fingerabdruck und Gesicht überall aus. Vertraue unten einem Netzwerk</string>
+    <string name="trusted_biometric_desc_away">An. Fingerabdruck und Gesicht sind gerade aus, weil du in keinem vertrauenswürdigen Netzwerk bist</string>
+    <string name="trusted_biometric_desc_here">An. Du bist in einem vertrauenswürdigen Netzwerk, Fingerabdruck und Gesicht funktionieren</string>
+    <string name="trusted_screen_subtitle_biometric">Bestimmt, wann der Fingerabdruck gilt</string>
+    <string name="trusted_current_biometric">Vertrauenswürdig. Entsperren mit Fingerabdruck und Gesicht funktioniert hier</string>
+</resources>

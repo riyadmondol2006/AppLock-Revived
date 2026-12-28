@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">কখন আঙুলের ছাপই যথেষ্ট</string>
+    <string name="fingerprint_rules_wifi_on">চালু। অন্য জায়গায় আপনার PIN, প্যাটার্ন বা পাসওয়ার্ড লাগবে</string>
+    <string name="face_title">আগে মুখ, তারপর আঙুলের ছাপ</string>
+    <string name="face_desc_off">আঙুলের ছাপ কাজ করার আগে সামনের ক্যামেরা দেখে নেয় যে এটি আপনি এবং আপনি জেগে আছেন</string>
+    <string name="face_desc_on">চালু। ফোনের দিকে তাকিয়ে চোখের পলক ফেলুন, তারপর আঙুলের ছাপ দিন</string>
+    <string name="face_desc_no_camera">চালু, কিন্তু ক্যামেরার অনুমতি নেই। অনুমতি না দেওয়া পর্যন্ত শুধু PIN, প্যাটার্ন বা পাসওয়ার্ডে আনলক হবে</string>
+    <string name="face_desc_needs_biometrics">এটি ব্যবহার করতে বায়োমেট্রিক আনলক চালু করুন</string>
+    <string name="face_desc_unsupported">এই ডিভাইসে ব্যবহারযোগ্য সামনের ক্যামেরা নেই</string>
+    <string name="face_redo_title">আপনার মুখ আবার সেট আপ করুন</string>
+    <string name="face_redo_desc">আপনাকে ঠিকমতো চিনতে না পারলে, যেমন নতুন চশমা পরলে</string>
+    <string name="face_delete_title">মুখের ডেটা মুছুন</string>
+    <string name="face_delete_desc">মুখ যাচাইও বন্ধ হবে</string>
+    <string name="face_deleted">মুখের ডেটা মুছে ফেলা হয়েছে</string>
+    <string name="face_setup_text">এরপর দুটি যাচাইয়ের পরেই অ্যাপ খুলবে: প্রথমে আপনার মুখ, তারপর আঙুলের ছাপ।</string>
+    <string name="face_setup_point_awake">আপনার চোখ খোলা থাকতে হবে এবং একবার পলক ফেলতে হবে। তাই আপনি ঘুমিয়ে থাকলে কেউ আপনার মুখ ও আঙুল ব্যবহার করতে পারবে না, বা আপনার ছবি দেখিয়েও খুলতে পারবে না।</string>
+    <string name="face_setup_point_fallback">আপনাকে চিনতে না পারলে, যেমন অন্ধকারে বা মাস্ক পরলে, আপনার PIN, প্যাটার্ন বা পাসওয়ার্ড কাজ করবে।</string>
+    <string name="face_setup_point_private">সবকিছু এই ফোনেই হয়। App Lock Revived কোনো ছবি রাখে না, শুধু আপনার মুখের বর্ণনার এনক্রিপ্ট করা সংখ্যা রাখে, এবং সেগুলো কখনো পাঠায় না বা ব্যাকআপ করে না।</string>
+    <string name="face_setup_limits">এটি একটি বাড়তি যাচাই, ব্যাংক-মানের ফেস স্ক্যানার নয়: সাধারণ ক্যামেরাকে ফাঁকি দেওয়া যায়, যেমন আপনার ভালো একটি ভিডিও বা যমজ দিয়ে। তাই আপনার আঙুলের ছাপও সবসময় লাগে। “দুই-ধাপ” সেট করা অ্যাপে মুখ লাগে না, কারণ সেগুলো এমনিতেই আঙুলের ছাপ এবং PIN, প্যাটার্ন বা পাসওয়ার্ড চায়।</string>
+    <string name="face_setup_camera_denied">ক্যামেরার অনুমতি নেই। মুখ সেট আপ করতে অনুমতি দিন।</string>
+    <string name="face_setup_start">আমার মুখ সেট আপ করুন</string>
+    <string name="face_setup_step">ধাপ %1$d / %2$d</string>
+    <string name="face_setup_front">সোজা ফোনের দিকে তাকান</string>
+    <string name="face_setup_side">মাথা একটু একপাশে ঘোরান</string>
+    <string name="face_setup_other_side">এবার একটু অন্য পাশে</string>
+    <string name="face_setup_close_eyes">সোজা তাকিয়ে দুই সেকেন্ড চোখ বন্ধ রাখুন</string>
+    <string name="face_setup_try">এবার চেষ্টা করুন</string>
+    <string name="face_setup_restart">আবার শুরু করুন</string>
+    <string name="face_setup_save_failed">এই ফোনে আপনার মুখ সংরক্ষণ করা যায়নি। কিছুই চালু করা হয়নি।</string>
+    <string name="face_hint_no_face">কোনো মুখ দেখা যাচ্ছে না</string>
+    <string name="face_hint_closer">ফোন আরও কাছে আনুন</string>
+    <string name="face_hint_dark">খুব অন্ধকার। আলোর দিকে ঘুরুন</string>
+    <string name="face_hint_straight">সোজা ফোনের দিকে তাকান</string>
+    <string name="face_hint_turn_less">আরেকটু কম</string>
+    <string name="face_hint_open_eyes">চোখ খুলুন</string>
+    <string name="face_hint_other_person">এটি অন্য কেউ মনে হচ্ছে। শুধু একজনকে সেট আপ করা যায়</string>
+    <string name="face_hint_eyes_unclear">আপনার চোখ বন্ধ মনে হচ্ছে না। বেশি আলোতে বা চশমা ছাড়া চেষ্টা করুন</string>
+    <string name="face_check_look">ফোনের দিকে তাকান</string>
+    <string name="face_check_blink">একবার পলক ফেলুন</string>
+    <string name="face_check_unknown">চেনা যায়নি</string>
+    <string name="face_check_passed">এবার আপনার আঙুলের ছাপ</string>
+    <string name="face_check_failed">এটি আপনি কি না নিশ্চিত করা যায়নি</string>
+    <string name="face_check_unavailable">সামনের ক্যামেরা এখন ব্যবহার করা যাচ্ছে না</string>
+    <string name="face_check_again">আবার চেষ্টা করুন</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">শুধু বিশ্বস্ত Wi-Fi-তে আঙুলের ছাপ</string>
+    <string name="trusted_biometric_desc_off">আপনার বিশ্বস্ত নেটওয়ার্কের বাইরে PIN, প্যাটার্ন বা পাসওয়ার্ড চাওয়া হবে। সেখানে আঙুলের ছাপ ও মুখ দিয়ে অ্যাপ খুলবে না</string>
+    <string name="trusted_biometric_desc_no_networks">চালু, কিন্তু এখনও কোনো নেটওয়ার্ক সংরক্ষিত নেই, তাই আঙুলের ছাপ ও মুখ সব জায়গায় বন্ধ। নিচে একটি নেটওয়ার্ক বিশ্বাস করুন</string>
+    <string name="trusted_biometric_desc_away">চালু। আপনি বিশ্বস্ত নেটওয়ার্কে নেই, তাই আঙুলের ছাপ ও মুখ এখন বন্ধ</string>
+    <string name="trusted_biometric_desc_here">চালু। আপনি বিশ্বস্ত নেটওয়ার্কে আছেন, তাই আঙুলের ছাপ ও মুখ কাজ করছে</string>
+    <string name="trusted_screen_subtitle_biometric">আঙুলের ছাপ কখন কাজ করবে তা ঠিক করে</string>
+    <string name="trusted_current_biometric">বিশ্বস্ত। এখানে আঙুলের ছাপ ও মুখ দিয়ে আনলক কাজ করে</string>
+</resources>

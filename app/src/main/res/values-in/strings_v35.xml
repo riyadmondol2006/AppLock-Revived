@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Kapan sidik jari sudah cukup</string>
+    <string name="fingerprint_rules_wifi_on">Aktif. Di tempat lain diperlukan PIN, pola, atau kata sandi Anda</string>
+    <string name="face_title">Wajah, lalu sidik jari</string>
+    <string name="face_desc_off">Sebelum sidik jari diterima, kamera depan memeriksa bahwa itu Anda dan Anda sedang terjaga</string>
+    <string name="face_desc_on">Aktif. Lihat ke ponsel dan berkedip, lalu gunakan sidik jari Anda</string>
+    <string name="face_desc_no_camera">Aktif, tetapi kamera tidak diizinkan. Sampai diizinkan, hanya PIN, pola, atau kata sandi yang bisa membuka</string>
+    <string name="face_desc_needs_biometrics">Aktifkan buka kunci biometrik untuk memakai ini</string>
+    <string name="face_desc_unsupported">Perangkat ini tidak punya kamera depan yang bisa dipakai</string>
+    <string name="face_redo_title">Atur ulang wajah Anda</string>
+    <string name="face_redo_desc">Jika Anda kurang dikenali, misalnya dengan kacamata baru</string>
+    <string name="face_delete_title">Hapus data wajah</string>
+    <string name="face_delete_desc">Juga mematikan pemeriksaan wajah</string>
+    <string name="face_deleted">Data wajah dihapus</string>
+    <string name="face_setup_text">Aplikasi hanya terbuka setelah dua pemeriksaan: wajah Anda dulu, lalu sidik jari Anda.</string>
+    <string name="face_setup_point_awake">Mata Anda harus terbuka dan Anda harus berkedip sekali. Jadi tidak ada yang bisa memakai wajah dan jari Anda saat Anda tidur, atau menunjukkan foto Anda.</string>
+    <string name="face_setup_point_fallback">Jika Anda tidak dikenali, misalnya di tempat gelap atau memakai masker, PIN, pola, atau kata sandi Anda tetap berfungsi.</string>
+    <string name="face_setup_point_private">Semuanya terjadi di ponsel ini. App Lock Revived tidak menyimpan foto, hanya angka terenkripsi yang menggambarkan wajah Anda, dan tidak pernah mengirim atau mencadangkannya.</string>
+    <string name="face_setup_limits">Ini pemeriksaan tambahan, bukan pemindai wajah setingkat bank: kamera biasa bisa ditipu, misalnya dengan video Anda yang bagus atau oleh saudara kembar. Karena itu sidik jari Anda selalu diperlukan juga. Aplikasi dengan “Dua langkah” melewati wajah, karena sudah meminta sidik jari dan PIN, pola, atau kata sandi Anda.</string>
+    <string name="face_setup_camera_denied">Kamera tidak diizinkan. Izinkan untuk mengatur wajah Anda.</string>
+    <string name="face_setup_start">Atur wajah saya</string>
+    <string name="face_setup_step">Langkah %1$d dari %2$d</string>
+    <string name="face_setup_front">Lihat lurus ke ponsel</string>
+    <string name="face_setup_side">Palingkan kepala sedikit ke satu sisi</string>
+    <string name="face_setup_other_side">Sekarang sedikit ke sisi lainnya</string>
+    <string name="face_setup_close_eyes">Lihat lurus dan pejamkan mata selama dua detik</string>
+    <string name="face_setup_try">Sekarang coba</string>
+    <string name="face_setup_restart">Mulai dari awal</string>
+    <string name="face_setup_save_failed">Wajah Anda tidak bisa disimpan di ponsel ini. Tidak ada yang diaktifkan.</string>
+    <string name="face_hint_no_face">Tidak ada wajah terlihat</string>
+    <string name="face_hint_closer">Dekatkan ponsel</string>
+    <string name="face_hint_dark">Terlalu gelap. Menghadaplah ke arah cahaya</string>
+    <string name="face_hint_straight">Lihat lurus ke ponsel</string>
+    <string name="face_hint_turn_less">Kurangi sedikit</string>
+    <string name="face_hint_open_eyes">Buka mata Anda</string>
+    <string name="face_hint_other_person">Ini tampak seperti orang lain. Hanya satu orang yang bisa diatur</string>
+    <string name="face_hint_eyes_unclear">Mata Anda tampak belum terpejam. Coba dengan lebih banyak cahaya, atau tanpa kacamata</string>
+    <string name="face_check_look">Lihat ke ponsel</string>
+    <string name="face_check_blink">Berkedip sekali</string>
+    <string name="face_check_unknown">Tidak dikenali</string>
+    <string name="face_check_passed">Sekarang sidik jari Anda</string>
+    <string name="face_check_failed">Tidak bisa memastikan bahwa ini Anda</string>
+    <string name="face_check_unavailable">Kamera depan tidak bisa dipakai saat ini</string>
+    <string name="face_check_again">Coba lagi</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Sidik jari hanya di Wi-Fi tepercaya</string>
+    <string name="trusted_biometric_desc_off">Di luar jaringan yang Anda percayai, minta PIN, pola, atau kata sandi. Sidik jari dan wajah tidak membuka aplikasi di sana</string>
+    <string name="trusted_biometric_desc_no_networks">Aktif, tetapi belum ada jaringan tersimpan, jadi sidik jari dan wajah mati di mana pun. Percayai sebuah jaringan di bawah</string>
+    <string name="trusted_biometric_desc_away">Aktif. Sidik jari dan wajah sedang mati, karena Anda tidak berada di jaringan tepercaya</string>
+    <string name="trusted_biometric_desc_here">Aktif. Anda berada di jaringan tepercaya, jadi sidik jari dan wajah berfungsi</string>
+    <string name="trusted_screen_subtitle_biometric">Menentukan kapan sidik jari berfungsi</string>
+    <string name="trusted_current_biometric">Tepercaya. Buka kunci dengan sidik jari dan wajah berfungsi di sini</string>
+</resources>

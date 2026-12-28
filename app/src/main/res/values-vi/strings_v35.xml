@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Khi nào chỉ cần vân tay</string>
+    <string name="fingerprint_rules_wifi_on">Đang bật. Ở nơi khác cần mã PIN, hình mở khóa hoặc mật khẩu</string>
+    <string name="face_title">Khuôn mặt, rồi vân tay</string>
+    <string name="face_desc_off">Trước khi vân tay có hiệu lực, camera trước kiểm tra đó là bạn và bạn đang thức</string>
+    <string name="face_desc_on">Đang bật. Nhìn vào điện thoại và chớp mắt, rồi dùng vân tay</string>
+    <string name="face_desc_no_camera">Đang bật, nhưng camera chưa được cho phép. Đến khi đó chỉ mã PIN, hình mở khóa hoặc mật khẩu mở được khóa</string>
+    <string name="face_desc_needs_biometrics">Bật mở khóa bằng sinh trắc học để dùng tính năng này</string>
+    <string name="face_desc_unsupported">Thiết bị này không có camera trước dùng được</string>
+    <string name="face_redo_title">Thiết lập lại khuôn mặt</string>
+    <string name="face_redo_desc">Nếu bạn khó được nhận ra, ví dụ khi đeo kính mới</string>
+    <string name="face_delete_title">Xóa dữ liệu khuôn mặt</string>
+    <string name="face_delete_desc">Cũng tắt kiểm tra khuôn mặt</string>
+    <string name="face_deleted">Đã xóa dữ liệu khuôn mặt</string>
+    <string name="face_setup_text">Khi đó ứng dụng chỉ mở sau hai lần kiểm tra: khuôn mặt trước, vân tay sau.</string>
+    <string name="face_setup_point_awake">Mắt bạn phải mở và bạn phải chớp mắt một lần. Nhờ vậy không ai có thể dùng khuôn mặt và ngón tay của bạn khi bạn ngủ, hoặc đưa ảnh của bạn ra.</string>
+    <string name="face_setup_point_fallback">Nếu bạn không được nhận ra, ví dụ trong bóng tối hoặc khi đeo khẩu trang, mã PIN, hình mở khóa hoặc mật khẩu vẫn dùng được.</string>
+    <string name="face_setup_point_private">Mọi thứ diễn ra trên điện thoại này. App Lock Revived không giữ ảnh, chỉ giữ các con số đã mã hóa mô tả khuôn mặt bạn, và không bao giờ gửi hay sao lưu chúng.</string>
+    <string name="face_setup_limits">Đây là lớp kiểm tra bổ sung, không phải máy quét khuôn mặt cấp ngân hàng: camera thường có thể bị đánh lừa, ví dụ bằng một video rõ nét của bạn hoặc bởi anh chị em sinh đôi. Vì thế luôn cần thêm vân tay của bạn. Ứng dụng đặt “Hai bước” bỏ qua khuôn mặt, vì vốn đã yêu cầu vân tay và mã PIN, hình mở khóa hoặc mật khẩu.</string>
+    <string name="face_setup_camera_denied">Camera chưa được cho phép. Hãy cho phép để thiết lập khuôn mặt.</string>
+    <string name="face_setup_start">Thiết lập khuôn mặt của tôi</string>
+    <string name="face_setup_step">Bước %1$d / %2$d</string>
+    <string name="face_setup_front">Nhìn thẳng vào điện thoại</string>
+    <string name="face_setup_side">Quay đầu một chút sang một bên</string>
+    <string name="face_setup_other_side">Giờ quay một chút sang bên kia</string>
+    <string name="face_setup_close_eyes">Nhìn thẳng và nhắm mắt trong hai giây</string>
+    <string name="face_setup_try">Giờ hãy thử</string>
+    <string name="face_setup_restart">Làm lại từ đầu</string>
+    <string name="face_setup_save_failed">Không thể lưu khuôn mặt trên điện thoại này. Chưa bật gì cả.</string>
+    <string name="face_hint_no_face">Không thấy khuôn mặt</string>
+    <string name="face_hint_closer">Đưa điện thoại lại gần hơn</string>
+    <string name="face_hint_dark">Quá tối. Hãy quay về phía có ánh sáng</string>
+    <string name="face_hint_straight">Nhìn thẳng vào điện thoại</string>
+    <string name="face_hint_turn_less">Ít hơn một chút</string>
+    <string name="face_hint_open_eyes">Hãy mở mắt</string>
+    <string name="face_hint_other_person">Có vẻ đây là người khác. Chỉ có thể thiết lập một người</string>
+    <string name="face_hint_eyes_unclear">Mắt bạn trông chưa nhắm. Hãy thử nơi sáng hơn hoặc bỏ kính ra</string>
+    <string name="face_check_look">Nhìn vào điện thoại</string>
+    <string name="face_check_blink">Chớp mắt một lần</string>
+    <string name="face_check_unknown">Không nhận ra</string>
+    <string name="face_check_passed">Giờ đến vân tay</string>
+    <string name="face_check_failed">Không thể xác nhận đó là bạn</string>
+    <string name="face_check_unavailable">Hiện không thể dùng camera trước</string>
+    <string name="face_check_again">Thử lại</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Chỉ dùng vân tay trên Wi-Fi đáng tin cậy</string>
+    <string name="trusted_biometric_desc_off">Ngoài các mạng bạn tin cậy, hỏi mã PIN, hình mở khóa hoặc mật khẩu. Vân tay và khuôn mặt không mở khóa ứng dụng ở đó</string>
+    <string name="trusted_biometric_desc_no_networks">Đang bật, nhưng chưa lưu mạng nào nên vân tay và khuôn mặt bị tắt ở mọi nơi. Hãy tin cậy một mạng bên dưới</string>
+    <string name="trusted_biometric_desc_away">Đang bật. Vân tay và khuôn mặt hiện bị tắt vì bạn không ở trên mạng đáng tin cậy</string>
+    <string name="trusted_biometric_desc_here">Đang bật. Bạn đang ở trên mạng đáng tin cậy nên vân tay và khuôn mặt hoạt động</string>
+    <string name="trusted_screen_subtitle_biometric">Quyết định khi nào vân tay hoạt động</string>
+    <string name="trusted_current_biometric">Đáng tin cậy. Mở khóa bằng vân tay và khuôn mặt hoạt động ở đây</string>
+</resources>

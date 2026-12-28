@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Kiedy wystarczy odcisk palca</string>
+    <string name="fingerprint_rules_wifi_on">Włączone. Gdzie indziej potrzebny jest kod PIN, wzór lub hasło</string>
+    <string name="face_title">Twarz, potem odcisk palca</string>
+    <string name="face_desc_off">Zanim odcisk palca zadziała, przedni aparat sprawdza, czy to Ty i czy nie śpisz</string>
+    <string name="face_desc_on">Włączone. Spójrz na telefon i mrugnij, a potem użyj odcisku palca</string>
+    <string name="face_desc_no_camera">Włączone, ale aparat nie jest dozwolony. Do tego czasu odblokowuje tylko kod PIN, wzór lub hasło</string>
+    <string name="face_desc_needs_biometrics">Aby tego użyć, włącz odblokowywanie biometryczne</string>
+    <string name="face_desc_unsupported">To urządzenie nie ma działającego przedniego aparatu</string>
+    <string name="face_redo_title">Skonfiguruj twarz ponownie</string>
+    <string name="face_redo_desc">Jeśli rozpoznawanie nie działa dobrze, na przykład w nowych okularach</string>
+    <string name="face_delete_title">Usuń dane twarzy</string>
+    <string name="face_delete_desc">Wyłącza też sprawdzanie twarzy</string>
+    <string name="face_deleted">Usunięto dane twarzy</string>
+    <string name="face_setup_text">Aplikacje otworzą się wtedy dopiero po dwóch sprawdzeniach: najpierw twarz, potem odcisk palca.</string>
+    <string name="face_setup_point_awake">Oczy muszą być otwarte i trzeba raz mrugnąć. Dzięki temu nikt nie użyje Twojej twarzy i palca, gdy śpisz, ani nie pokaże Twojego zdjęcia.</string>
+    <string name="face_setup_point_fallback">Jeśli twarz nie zostanie rozpoznana, na przykład w ciemności lub w maseczce, kod PIN, wzór lub hasło nadal działa.</string>
+    <string name="face_setup_point_private">Wszystko dzieje się na tym telefonie. App Lock Revived nie przechowuje zdjęć, tylko zaszyfrowane liczby opisujące Twoją twarz, i nigdy ich nie wysyła ani nie umieszcza w kopii zapasowej.</string>
+    <string name="face_setup_limits">To dodatkowe sprawdzenie, a nie skaner twarzy na poziomie bankowym: zwykły aparat można oszukać, na przykład dobrym nagraniem lub twarzą bliźniaka. Dlatego zawsze potrzebny jest też odcisk palca. Aplikacje z opcją „Dwuetapowe” pomijają twarz, bo i tak wymagają odcisku palca oraz kodu PIN, wzoru lub hasła.</string>
+    <string name="face_setup_camera_denied">Aparat nie jest dozwolony. Zezwól na niego, aby skonfigurować twarz.</string>
+    <string name="face_setup_start">Skonfiguruj moją twarz</string>
+    <string name="face_setup_step">Krok %1$d z %2$d</string>
+    <string name="face_setup_front">Patrz prosto na telefon</string>
+    <string name="face_setup_side">Obróć głowę trochę w bok</string>
+    <string name="face_setup_other_side">Teraz trochę w drugą stronę</string>
+    <string name="face_setup_close_eyes">Patrz prosto i zamknij oczy na dwie sekundy</string>
+    <string name="face_setup_try">Teraz wypróbuj</string>
+    <string name="face_setup_restart">Zacznij od nowa</string>
+    <string name="face_setup_save_failed">Nie udało się zapisać twarzy na tym telefonie. Nic nie zostało włączone.</string>
+    <string name="face_hint_no_face">Nie widać twarzy</string>
+    <string name="face_hint_closer">Przybliż telefon</string>
+    <string name="face_hint_dark">Za ciemno. Obróć się w stronę światła</string>
+    <string name="face_hint_straight">Patrz prosto na telefon</string>
+    <string name="face_hint_turn_less">Trochę mniej</string>
+    <string name="face_hint_open_eyes">Otwórz oczy</string>
+    <string name="face_hint_other_person">To wygląda na kogoś innego. Można skonfigurować tylko jedną osobę</string>
+    <string name="face_hint_eyes_unclear">Oczy nie wyglądają na zamknięte. Spróbuj przy lepszym świetle lub bez okularów</string>
+    <string name="face_check_look">Spójrz na telefon</string>
+    <string name="face_check_blink">Mrugnij raz</string>
+    <string name="face_check_unknown">Nie rozpoznano</string>
+    <string name="face_check_passed">Teraz odcisk palca</string>
+    <string name="face_check_failed">Nie udało się potwierdzić, że to Ty</string>
+    <string name="face_check_unavailable">Przedniego aparatu nie można teraz użyć</string>
+    <string name="face_check_again">Spróbuj ponownie</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Odcisk palca tylko w zaufanym Wi-Fi</string>
+    <string name="trusted_biometric_desc_off">Poza zaufanymi sieciami proś o kod PIN, wzór lub hasło. Odcisk palca i twarz nie odblokowują tam aplikacji</string>
+    <string name="trusted_biometric_desc_no_networks">Włączone, ale nie zapisano jeszcze żadnej sieci, więc odcisk palca i twarz są wszędzie wyłączone. Dodaj zaufaną sieć poniżej</string>
+    <string name="trusted_biometric_desc_away">Włączone. Odcisk palca i twarz są teraz wyłączone, bo nie jesteś w zaufanej sieci</string>
+    <string name="trusted_biometric_desc_here">Włączone. Jesteś w zaufanej sieci, więc odcisk palca i twarz działają</string>
+    <string name="trusted_screen_subtitle_biometric">Decyduje, kiedy działa odcisk palca</string>
+    <string name="trusted_current_biometric">Zaufana. Odblokowywanie odciskiem palca i twarzą działa tutaj</string>
+</resources>

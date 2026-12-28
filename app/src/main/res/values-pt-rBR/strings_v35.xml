@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">Quando a digital basta</string>
+    <string name="fingerprint_rules_wifi_on">Ativado. Em outros lugares é preciso seu PIN, padrão ou senha</string>
+    <string name="face_title">Rosto, depois digital</string>
+    <string name="face_desc_off">Antes de aceitar a digital, a câmera frontal verifica se é você e se está acordado</string>
+    <string name="face_desc_on">Ativado. Olhe para o celular e pisque, depois use sua digital</string>
+    <string name="face_desc_no_camera">Ativado, mas a câmera não está permitida. Até lá, só seu PIN, padrão ou senha desbloqueia</string>
+    <string name="face_desc_needs_biometrics">Ative o desbloqueio por biometria para usar isto</string>
+    <string name="face_desc_unsupported">Este dispositivo não tem uma câmera frontal utilizável</string>
+    <string name="face_redo_title">Configurar seu rosto de novo</string>
+    <string name="face_redo_desc">Se você não for bem reconhecido, por exemplo com óculos novos</string>
+    <string name="face_delete_title">Excluir dados do rosto</string>
+    <string name="face_delete_desc">Também desativa a verificação do rosto</string>
+    <string name="face_deleted">Dados do rosto excluídos</string>
+    <string name="face_setup_text">Os aplicativos só abrem depois de duas verificações: primeiro seu rosto, depois sua digital.</string>
+    <string name="face_setup_point_awake">Seus olhos precisam estar abertos e você precisa piscar uma vez. Assim ninguém pode usar seu rosto e seu dedo enquanto você dorme, nem mostrar uma foto sua.</string>
+    <string name="face_setup_point_fallback">Se você não for reconhecido, por exemplo no escuro ou de máscara, seu PIN, padrão ou senha continua funcionando.</string>
+    <string name="face_setup_point_private">Tudo acontece neste celular. O App Lock Revived não guarda nenhuma foto, só números criptografados que descrevem seu rosto, e nunca os envia nem inclui em backups.</string>
+    <string name="face_setup_limits">Esta é uma verificação extra, não um leitor facial de nível bancário: uma câmera comum pode ser enganada, por exemplo por um bom vídeo seu ou por um gêmeo. Por isso sua digital também é sempre necessária. Aplicativos em “Duas etapas” pulam o rosto, porque já pedem sua digital e seu PIN, padrão ou senha.</string>
+    <string name="face_setup_camera_denied">A câmera não está permitida. Permita-a para configurar seu rosto.</string>
+    <string name="face_setup_start">Configurar meu rosto</string>
+    <string name="face_setup_step">Etapa %1$d de %2$d</string>
+    <string name="face_setup_front">Olhe de frente para o celular</string>
+    <string name="face_setup_side">Vire um pouco a cabeça para um lado</string>
+    <string name="face_setup_other_side">Agora um pouco para o outro lado</string>
+    <string name="face_setup_close_eyes">Olhe de frente e feche os olhos por dois segundos</string>
+    <string name="face_setup_try">Agora teste</string>
+    <string name="face_setup_restart">Começar de novo</string>
+    <string name="face_setup_save_failed">Não foi possível salvar seu rosto neste celular. Nada foi ativado.</string>
+    <string name="face_hint_no_face">Nenhum rosto visível</string>
+    <string name="face_hint_closer">Aproxime o celular</string>
+    <string name="face_hint_dark">Escuro demais. Vire-se para a luz</string>
+    <string name="face_hint_straight">Olhe de frente para o celular</string>
+    <string name="face_hint_turn_less">Um pouco menos</string>
+    <string name="face_hint_open_eyes">Abra os olhos</string>
+    <string name="face_hint_other_person">Parece ser outra pessoa. Só uma pessoa pode ser configurada</string>
+    <string name="face_hint_eyes_unclear">Seus olhos não parecem fechados. Tente com mais luz ou sem óculos</string>
+    <string name="face_check_look">Olhe para o celular</string>
+    <string name="face_check_blink">Pisque uma vez</string>
+    <string name="face_check_unknown">Não reconhecido</string>
+    <string name="face_check_passed">Agora sua digital</string>
+    <string name="face_check_failed">Não foi possível confirmar que é você</string>
+    <string name="face_check_unavailable">A câmera frontal não pode ser usada agora</string>
+    <string name="face_check_again">Tentar de novo</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">Digital só em Wi-Fi confiável</string>
+    <string name="trusted_biometric_desc_off">Fora das redes em que você confia, pedir seu PIN, padrão ou senha. A digital e o rosto não desbloqueiam aplicativos lá</string>
+    <string name="trusted_biometric_desc_no_networks">Ativado, mas ainda não há rede salva, então a digital e o rosto estão desativados em todo lugar. Confie em uma rede abaixo</string>
+    <string name="trusted_biometric_desc_away">Ativado. A digital e o rosto estão desativados agora, porque você não está em uma rede confiável</string>
+    <string name="trusted_biometric_desc_here">Ativado. Você está em uma rede confiável, então a digital e o rosto funcionam</string>
+    <string name="trusted_screen_subtitle_biometric">Decide quando a digital funciona</string>
+    <string name="trusted_current_biometric">Confiável. O desbloqueio por digital e rosto funciona aqui</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Face, then fingerprint -->
+    <string name="fingerprint_rules_title">متى تكفي بصمة الإصبع</string>
+    <string name="fingerprint_rules_wifi_on">مفعّل. في الأماكن الأخرى يلزم رقم PIN أو النمط أو كلمة المرور</string>
+    <string name="face_title">الوجه ثم بصمة الإصبع</string>
+    <string name="face_desc_off">قبل قبول بصمة الإصبع، تتحقق الكاميرا الأمامية من أنك أنت وأنك مستيقظ</string>
+    <string name="face_desc_on">مفعّل. انظر إلى الهاتف وارمش، ثم استخدم بصمة إصبعك</string>
+    <string name="face_desc_no_camera">مفعّل، لكن الكاميرا غير مسموح بها. حتى ذلك الحين لا يفتح القفل إلا رقم PIN أو النمط أو كلمة المرور</string>
+    <string name="face_desc_needs_biometrics">فعّل فتح القفل بالمصادقة البيومترية لاستخدام هذا</string>
+    <string name="face_desc_unsupported">لا توجد في هذا الجهاز كاميرا أمامية صالحة للاستخدام</string>
+    <string name="face_redo_title">إعداد وجهك من جديد</string>
+    <string name="face_redo_desc">إذا لم يتم التعرف عليك جيدًا، مثلًا مع نظارة جديدة</string>
+    <string name="face_delete_title">حذف بيانات الوجه</string>
+    <string name="face_delete_desc">يوقف أيضًا التحقق من الوجه</string>
+    <string name="face_deleted">تم حذف بيانات الوجه</string>
+    <string name="face_setup_text">لن تُفتح التطبيقات إلا بعد خطوتي تحقق: وجهك أولًا ثم بصمة إصبعك.</string>
+    <string name="face_setup_point_awake">يجب أن تكون عيناك مفتوحتين وأن ترمش مرة واحدة. وهكذا لا يستطيع أحد استخدام وجهك وإصبعك وأنت نائم، ولا عرض صورة لك.</string>
+    <string name="face_setup_point_fallback">إذا لم يتم التعرف عليك، مثلًا في الظلام أو مع كمامة، يظل رقم PIN أو النمط أو كلمة المرور يعمل.</string>
+    <string name="face_setup_point_private">كل شيء يحدث على هذا الهاتف. لا يحتفظ App Lock Revived بأي صورة، بل بأرقام مشفّرة تصف وجهك فقط، ولا يرسلها أبدًا ولا يضمّنها في النسخ الاحتياطية.</string>
+    <string name="face_setup_limits">هذا تحقق إضافي وليس ماسح وجه بمستوى البنوك: يمكن خداع الكاميرا العادية، مثلًا بفيديو جيد لك أو بتوأم. لذلك تلزم بصمة إصبعك دائمًا أيضًا. التطبيقات المضبوطة على “خطوتان” تتخطى الوجه، لأنها تطلب أصلًا بصمة إصبعك ورقم PIN أو النمط أو كلمة المرور.</string>
+    <string name="face_setup_camera_denied">الكاميرا غير مسموح بها. اسمح بها لإعداد وجهك.</string>
+    <string name="face_setup_start">إعداد وجهي</string>
+    <string name="face_setup_step">الخطوة %1$d من %2$d</string>
+    <string name="face_setup_front">انظر مباشرة إلى الهاتف</string>
+    <string name="face_setup_side">أدر رأسك قليلًا إلى أحد الجانبين</string>
+    <string name="face_setup_other_side">والآن قليلًا إلى الجانب الآخر</string>
+    <string name="face_setup_close_eyes">انظر مباشرة وأغمض عينيك لمدة ثانيتين</string>
+    <string name="face_setup_try">جرّب الآن</string>
+    <string name="face_setup_restart">البدء من جديد</string>
+    <string name="face_setup_save_failed">تعذّر حفظ وجهك على هذا الهاتف. لم يتم تفعيل أي شيء.</string>
+    <string name="face_hint_no_face">لا يظهر أي وجه</string>
+    <string name="face_hint_closer">قرّب الهاتف</string>
+    <string name="face_hint_dark">المكان مظلم جدًا. استدر نحو الضوء</string>
+    <string name="face_hint_straight">انظر مباشرة إلى الهاتف</string>
+    <string name="face_hint_turn_less">أقل قليلًا</string>
+    <string name="face_hint_open_eyes">افتح عينيك</string>
+    <string name="face_hint_other_person">يبدو أن هذا شخص آخر. يمكن إعداد شخص واحد فقط</string>
+    <string name="face_hint_eyes_unclear">لا تبدو عيناك مغمضتين. جرّب بإضاءة أكثر أو دون نظارة</string>
+    <string name="face_check_look">انظر إلى الهاتف</string>
+    <string name="face_check_blink">ارمش مرة واحدة</string>
+    <string name="face_check_unknown">لم يتم التعرف</string>
+    <string name="face_check_passed">والآن بصمة إصبعك</string>
+    <string name="face_check_failed">تعذّر التأكد من أنك أنت</string>
+    <string name="face_check_unavailable">لا يمكن استخدام الكاميرا الأمامية الآن</string>
+    <string name="face_check_again">حاول مرة أخرى</string>
+
+    <!-- Fingerprint only on trusted Wi-Fi -->
+    <string name="trusted_biometric_title">بصمة الإصبع على شبكات Wi-Fi الموثوقة فقط</string>
+    <string name="trusted_biometric_desc_off">خارج الشبكات التي تثق بها، يُطلب رقم PIN أو النمط أو كلمة المرور. لا تفتح بصمة الإصبع والوجه التطبيقات هناك</string>
+    <string name="trusted_biometric_desc_no_networks">مفعّل، لكن لم تُحفظ أي شبكة بعد، لذلك بصمة الإصبع والوجه متوقفان في كل مكان. ثق بشبكة في الأسفل</string>
+    <string name="trusted_biometric_desc_away">مفعّل. بصمة الإصبع والوجه متوقفان الآن لأنك لست على شبكة موثوقة</string>
+    <string name="trusted_biometric_desc_here">مفعّل. أنت على شبكة موثوقة، لذلك تعمل بصمة الإصبع والوجه</string>
+    <string name="trusted_screen_subtitle_biometric">يحدد متى تعمل بصمة الإصبع</string>
+    <string name="trusted_current_biometric">موثوقة. يعمل فتح القفل ببصمة الإصبع والوجه هنا</string>
+</resources>
