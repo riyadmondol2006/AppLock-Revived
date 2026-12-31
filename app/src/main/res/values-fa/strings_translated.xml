@@ -1,0 +1,752 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unlock_to_disable_admin">برای غیرفعال کردن مجوز مدیر، گذرواژه را وارد کنید.</string>
+    <string name="incorrect_pin_try_again">پین نادرست است. لطفاً دوباره تلاش کنید.</string>
+    <string name="incorrect_pass_try_again">گذرواژه نادرست است. لطفاً دوباره تلاش کنید.</string>
+    <string name="password_verified_admin">گذرواژه تأیید شد، اکنون می‌توانید مجوز مدیر را غیرفعال کنید</string>
+    <string name="choose_app_detection">روش تشخیص برنامه‌ها را انتخاب کنید</string>
+    <string name="app_detection_desc">روشی را انتخاب کنید که App Lock Revived با آن باز شدن برنامه‌های محافظت‌شده را تشخیص می‌دهد.</string>
+    <string name="notif_perm">مجوز اعلان‌ها</string>
+    <string name="notif_perm_desc">App Lock Revived برای نمایش اعلان‌ها، اطلاع‌رسانی به شما و کارکرد صحیح در پس‌زمینه به مجوز نیاز دارد. برای اعطای مجوز، روی «بعدی» ضربه بزنید.</string>
+    <string name="notif_perm_granted">مجوز اعلان‌ها در نسخهٔ Android شما به‌صورت خودکار داده می‌شود.</string>
+    <string name="welc_applock">به App Lock Revived خوش آمدید</string>
+    <string name="welcome_desc">برنامه‌ها و حریم خصوصی خود را با App Lock Revived محافظت کنید. ما شما را در یک راه‌اندازی سریع همراهی می‌کنیم.</string>
+    <string name="secure_apps">برنامه‌های خود را ایمن کنید</string>
+    <string name="secure_apps_desc">برنامه‌های خصوصی خود را با مکانیزم‌های قفل پیشرفته محافظت کنید</string>
+    <string name="display_over_apps">نمایش روی سایر برنامه‌ها</string>
+    <string name="display_over_apps_desc">App Lock Revived برای نمایش صفحهٔ قفل به مجوز نمایش روی سایر برنامه‌ها نیاز دارد. روی «بعدی» ضربه بزنید و مجوز را فعال کنید.</string>
+
+    <!-- AppIntroScreen -->
+    <string name="notification_permission_required_desc">برای کارکرد صحیح App Lock Revived، مجوز اعلان‌ها ضروری است.</string>
+    <string name="shizuku_permission_granted">مجوز Shizuku داده شد</string>
+    <string name="shizuku_permission_required_desc">برای ویژگی‌های پیشرفته، مجوز Shizuku ضروری است.</string>
+    <string name="allow_display_over_other_apps">لطفاً به App Lock Revived اجازه دهید روی سایر برنامه‌ها نمایش داده شود.</string>
+    <string name="disable_battery_optimization_title">غیرفعال کردن بهینه‌سازی باتری</string>
+    <string name="disable_battery_optimization_desc">برای اطمینان از کارکرد مطمئن App Lock Revived در پس‌زمینه، لطفاً بهینه‌سازی باتری را برای این برنامه غیرفعال کنید. برای باز کردن تنظیمات، روی «بعدی» ضربه بزنید.</string>
+    <string name="accessibility_service_title">سرویس دسترسی‌پذیری</string>
+    <string name="accessibility_service_card_desc">روش استاندارد که روی بیشتر دستگاه‌ها کار می‌کند. به مجوز دسترسی‌پذیری نیاز دارد. ممکن است روی برخی برندها تأخیرهای جزئی رخ دهد.</string>
+    <string name="usage_stats_title">آمار استفاده</string>
+    <string name="usage_stats_card_desc">روش آزمایشی که از آمار استفادهٔ سیستم بهره می‌برد. روی برخی دستگاه‌ها بهتر کار می‌کند.</string>
+    <string name="shizuku_service_title">سرویس Shizuku</string>
+    <string name="shizuku_service_card_desc">روش پیشرفته با عملکرد و تجربهٔ بهتر. نیازمند نصب و فعال‌سازی Shizuku از طریق ADB است.</string>
+    <string name="can_change_later_in_settings">می‌توانید بعداً این را از تنظیمات تغییر دهید</string>
+    <string name="app_intro_accessibility_desc">
+برای کارکرد صحیح App Lock Revived، سرویس دسترسی‌پذیری ضروری است.
+
+اگر پیام «تنظیمات محدود» را دیدید، لطفاً به‌صورت دستی به تنظیمات > برنامه‌ها > App Lock > منوی بالا سمت راست بروید و روی «اجازهٔ تنظیمات محدود» ضربه بزنید.
+
+برای فعال‌سازی، روی «بعدی» ضربه بزنید.
+    </string>
+    <string name="app_intro_usage_stats_title">مجوز آمار استفاده</string>
+    <string name="app_intro_usage_stats_desc">
+این مجوز برای تشخیص باز شدن برنامه‌های قفل‌شده ضروری است.
+
+اگر پیام «تنظیمات محدود» را دیدید، لطفاً به‌صورت دستی به تنظیمات > برنامه‌ها > App Lock > منوی بالا سمت راست بروید و روی «اجازهٔ تنظیمات محدود» ضربه بزنید.
+
+برای فعال‌سازی، روی «بعدی» ضربه بزنید.</string>
+    <string name="app_intro_shizuku_desc">
+Shizuku ویژگی‌های پیشرفته‌ای مانند قفل کردن برنامه‌های سیستم و غیره را فراهم می‌کند.
+
+مطمئن شوید Shizuku نصب شده و از طریق ADB فعال شده است. برای اعطای مجوز، روی «بعدی» ضربه بزنید.
+    </string>
+    <string name="app_intro_complete_privacy_title">حریم خصوصی کامل</string>
+    <string name="app_intro_complete_privacy_desc">داده‌های شما هرگز از دستگاه خارج نمی‌شوند. App Lock Revived همیشه از حریم خصوصی شما محافظت می‌کند.</string>
+    <string name="all_permissions_required">برای ادامه، همهٔ مجوزها ضروری هستند.</string>
+    <string name="next_button">بعدی</string>
+    <string name="get_started_button">شروع کنید</string>
+
+    <!-- PasswordOverlayScreen -->
+    <string name="default_app_name">برنامه</string>
+    <string name="this_app">این برنامه</string>
+    <string name="unlock_app_title">باز کردن %1$s</string>
+    <string name="confirm_biometric_subtitle">برای ادامه، احراز هویت بیومتریک را تأیید کنید</string>
+    <string name="use_pin_button">استفاده از پین</string>
+    <string name="enter_password_to_continue">برای ادامه، گذرواژه را وارد کنید</string>
+    <string name="biometric_authentication_cd">احراز هویت بیومتریک</string>
+
+    <!-- SetPasswordScreen -->
+    <string name="set_pin_to_continue_toast">برای ادامه، لطفاً یک پین تعیین کنید</string>
+    <string name="authenticate_to_reset_pin_title">برای بازنشانی پین، هویت خود را تأیید کنید</string>
+    <string name="use_device_pin_pattern_password_subtitle">از پین، الگو یا گذرواژهٔ دستگاه خود استفاده کنید</string>
+    <string name="enter_current_pin_title">پین فعلی را وارد کنید</string>
+    <string name="confirm_pin_title">تأیید پین</string>
+    <string name="set_new_pin_title">تعیین پین جدید</string>
+    <string name="create_pin_explanation">لطفاً برای محافظت از برنامه‌های قفل‌شده یک پین بسازید. هر بار که بخواهید برنامه‌ای قفل‌شده را باز کنید، این پین خواسته می‌شود.</string>
+    <string name="enter_current_pin_label">پین فعلی را وارد کنید</string>
+    <string name="confirm_new_pin_label">پین جدید را تأیید کنید</string>
+    <string name="create_new_pin_label">یک پین جدید بسازید</string>
+    <string name="tooltip_enter_current_pin">برای ادامه، پین فعلی را وارد کنید</string>
+    <string name="tooltip_confirm_pin">لطفاً همان پین را دوباره برای تأیید وارد کنید</string>
+    <string name="tooltip_create_pin_min_length">پینی با حداقل ۴ رقم بسازید</string>
+    <string name="information_cd">اطلاعات</string>
+    <string name="pins_dont_match_error">پین‌ها یکسان نیستند. دوباره تلاش کنید.</string>
+    <string name="pin_min_length_error">پین باید حداقل ۴ رقم باشد</string>
+    <string name="re_enter_new_pin_confirm_label">پین جدید را برای تأیید دوباره وارد کنید</string>
+    <string name="reset_using_device_password_button">بازنشانی با گذرواژهٔ دستگاه</string>
+    <string name="cancel_button">لغو</string>
+    <string name="start_over_button">شروع دوباره</string>
+    <string name="password_set_successfully_toast">گذرواژه با موفقیت تعیین شد</string>
+    <string name="use_pattern_button">استفاده از الگو</string>
+    <string name="use_password_button">استفاده از گذرواژه</string>
+    <string name="use_pin_instead">استفاده از پین</string>
+
+    <!-- Alphanumeric Password Strings -->
+    <string name="set_alphanumeric_password_title">تعیین گذرواژه</string>
+    <string name="create_alphanumeric_password_label">یک گذرواژه بسازید</string>
+    <string name="confirm_alphanumeric_password_label">گذرواژه را تأیید کنید</string>
+    <string name="enter_current_password_label">گذرواژهٔ فعلی را وارد کنید</string>
+    <string name="password_hint">گذرواژه را وارد کنید</string>
+    <string name="password_too_short_error">گذرواژه باید حداقل ۴ کاراکتر باشد</string>
+    <string name="password_too_long_error">گذرواژه نباید بیش از ۶۴ کاراکتر باشد</string>
+    <string name="passwords_dont_match_error">گذرواژه‌ها یکسان نیستند</string>
+    <string name="incorrect_password_try_again">گذرواژه نادرست است. لطفاً دوباره تلاش کنید.</string>
+
+    <!-- MainScreen -->
+    <string name="main_screen_anti_uninstall_log">جلوگیری از حذف نصب فعال شد</string>
+    <string name="main_screen_shizuku_not_available_toast">Shizuku در دسترس نیست. لطفاً Shizuku را نصب و پیکربندی کنید.</string>
+    <string name="main_screen_overlay_permission_dialog_title">مجوز نمایش روی برنامه‌ها ضروری است</string>
+    <string name="main_screen_overlay_permission_dialog_text">لطفاً از تنظیمات، مجوز نمایش روی صفحه را به برنامه بدهید. این برای نمایش صفحهٔ قفل ضروری است.</string>
+    <string name="main_screen_overlay_permission_open_settings_button">باز کردن تنظیمات</string>
+    <string name="main_screen_shizuku_manual_permission_toast">لطفاً مجوز Shizuku را به‌صورت دستی بدهید</string>
+    <string name="main_screen_device_admin_explanation">App Lock برای جلوگیری از حذف نصب به مجوز مدیر دستگاه نیاز دارد. این مجوز بر عملکرد عادی دستگاه شما تأثیری ندارد.</string>
+    <string name="main_screen_join_community_dialog_title">به جامعه بپیوندید</string>
+    <string name="main_screen_join_community_dialog_text">برای دریافت به‌روزرسانی‌ها و پشتیبانی، به جامعهٔ Discord ما بپیوندید.</string>
+    <string name="main_screen_join_community_join_discord_button">پیوستن به Discord</string>
+    <string name="main_screen_join_community_dismiss_button">رد کردن</string>
+    <string name="main_screen_support_development_dialog_title">حمایت از توسعه</string>
+    <string name="main_screen_support_development_donate_button">حمایت مالی</string>
+    <string name="main_screen_app_protection_cd">محافظت از برنامه‌ها</string>
+    <string name="main_screen_settings_cd">تنظیمات</string>
+    <string name="main_screen_loading_applications_text">در حال بارگذاری برنامه‌ها…</string>
+    <string name="main_screen_search_apps_placeholder">جستجوی برنامه‌ها</string>
+    <string name="main_screen_search_cd">جستجو</string>
+    <string name="main_screen_empty_search_title">هیچ برنامه‌ای مطابقت ندارد</string>
+    <string name="main_screen_empty_search_subtitle">عبارت جستجو را تغییر دهید</string>
+
+    <!-- SettingsScreen -->
+    <string name="settings_screen_title">تنظیمات</string>
+    <string name="settings_screen_back_cd">بازگشت</string>
+    <string name="settings_screen_support_development_dialog_title">حمایت از توسعه</string>
+    <string name="settings_screen_support_development_donate_button">حمایت مالی</string>
+    <string name="settings_screen_permission_required_dialog_title">مجوز ضروری است</string>
+    <string name="settings_screen_permission_required_dialog_text">برای فعال کردن جلوگیری از حذف نصب، App Lock به دو مجوز نیاز دارد: مدیر دستگاه و سرویس دسترسی‌پذیری. این دو مجوز برای جلوگیری از حذف غیرمجاز و تضمین حفاظت قوی ضروری هستند. آیا می‌خواهید برای اعطای این دو مجوز ادامه دهید؟</string>
+    <string name="settings_screen_permission_required_proceed_button">ادامه</string>
+    <string name="settings_screen_device_admin_dialog_title">مجوز مدیر دستگاه</string>
+    <string name="settings_screen_device_admin_dialog_text">App Lock برای جلوگیری از حذف غیرمجاز به مجوز مدیر دستگاه نیاز دارد. لطفاً این مجوز را در صفحهٔ بعدی اعطا کنید. این مجوز بر عملکرد عادی دستگاه شما تأثیری ندارد.</string>
+    <string name="settings_screen_device_admin_grant_button">اعطای مجوز</string>
+    <string name="settings_screen_accessibility_dialog_title">مجوز سرویس دسترسی‌پذیری</string>
+    <string name="settings_screen_accessibility_dialog_text">App Lock همچنین برای پایش تلاش‌های حذف نصب برنامه و فعال‌سازی مجدد مدیر دستگاه در صورت غیرفعال شدن، به مجوز سرویس دسترسی‌پذیری نیاز دارد. این کار باعث می‌شود ویژگی جلوگیری از حذف نصب همواره فعال بماند. لطفاً سرویس دسترسی‌پذیری App Lock را از تنظیمات فعال کنید.</string>
+    <string name="settings_screen_accessibility_open_settings_button">باز کردن تنظیمات</string>
+    <string name="settings_screen_lock_screen_customization_title">سفارشی‌سازی صفحهٔ قفل</string>
+    <string name="settings_screen_max_brightness_title">حداکثر روشنایی</string>
+    <string name="settings_screen_max_brightness_desc">نمایش صفحهٔ قفل با حداکثر روشنایی برای وضوح بیشتر</string>
+    <string name="settings_screen_biometric_auth_title">احراز هویت بیومتریک</string>
+    <string name="settings_screen_biometric_auth_desc">استفاده از اثر انگشت یا تشخیص چهره در صورت وجود</string>
+    <string name="settings_screen_biometric_auth_unavailable">احراز هویت بیومتریک روی این دستگاه در دسترس نیست.</string>
+    <string name="settings_screen_auto_prompt_biometric_title">نمایش خودکار احراز هویت بیومتریک</string>
+    <string name="settings_screen_auto_prompt_biometric_desc">نمایش خودکار پنجرهٔ احراز هویت بیومتریک در صفحهٔ قفل</string>
+    <string name="settings_screen_app_locking_behavior_title">رفتار قفل برنامه‌ها</string>
+    <string name="settings_screen_unlock_behavior_title">رفتار باز کردن</string>
+    <string name="settings_screen_unlock_behavior_desc">اگر باز کردن باعث راه‌اندازی مجدد برنامه می‌شود، غیرفعال کنید</string>
+    <string name="settings_screen_unlock_behavior_option_close">بستن صفحهٔ قفل</string>
+    <string name="settings_screen_unlock_behavior_option_launch">بستن صفحهٔ قفل و اجرای برنامه</string>
+    <string name="settings_screen_auto_unlock_title">باز شدن خودکار</string>
+    <string name="settings_screen_auto_unlock_desc">باز شدن فوری برنامه پس از وارد کردن پین صحیح</string>
+    <string name="settings_screen_unlock_duration_title">مدت باز ماندن برنامه</string>
+    <string name="settings_screen_unlock_duration_desc">باز نگه داشتن برنامه‌ها برای مدت مشخص پس از اولین باز شدن</string>
+    <string name="settings_screen_unlock_duration_dialog_title">تعیین مدت باز ماندن</string>
+    <string name="settings_screen_unlock_duration_dialog_desc">برنامه‌ها پس از اولین باز شدن، برای این مدت باز می‌مانند. برای غیرفعال کردن، ۰ ثانیه را انتخاب کنید.</string>
+    <string name="settings_screen_unlock_duration_dialog_seconds_suffix">ثانیه</string>
+    <string name="settings_screen_security_title">امنیت</string>
+    <string name="settings_screen_change_pin_title">تغییر پین</string>
+    <string name="settings_screen_change_pin_desc">به‌روزرسانی پین فعلی</string>
+    <string name="settings_screen_anti_uninstall_title">حفاظت در برابر حذف نصب</string>
+    <string name="settings_screen_anti_uninstall_desc">جلوگیری از حذف نصب غیرمجاز App Lock Revived</string>
+    <string name="settings_screen_haptic_feedback_title">بازخورد لمسی</string>
+    <string name="settings_screen_haptic_feedback_desc">غیرفعال کردن بازخورد لمسی هنگام فشار دادن کلیدها</string>
+    <string name="settings_screen_backend_implementation_title">فناوری تشخیص</string>
+    <string name="settings_screen_backend_implementation_desc">روشی را انتخاب کنید که App Lock Revived برای تشخیص برنامه‌های در پیش‌زمینه استفاده می‌کند</string>
+    <string name="settings_screen_backend_implementation_accessibility_title">سرویس دسترسی‌پذیری</string>
+    <string name="settings_screen_backend_implementation_accessibility_desc">روش استاندارد، ممکن است روی برخی برندها تأخیرهای جزئی رخ دهد.</string>
+    <string name="settings_screen_backend_implementation_usage_stats_title">آمار استفاده</string>
+    <string name="settings_screen_backend_implementation_usage_stats_desc">روش آزمایشی، روی برخی دستگاه‌ها بهتر کار می‌کند.</string>
+    <string name="settings_screen_backend_implementation_shizuku_title">Shizuku</string>
+    <string name="settings_screen_backend_implementation_shizuku_desc">روش پیشرفته، نیازمند پیکربندی Shizuku از طریق ADB است.</string>
+    <string name="settings_screen_backend_implementation_shizuku_unavailable">Shizuku در دسترس نیست یا مجوز رد شده است.</string>
+    <string name="settings_screen_backend_implementation_shizuku_experimental_title">ویژگی‌های آزمایشی Shizuku</string>
+    <string name="settings_screen_backend_implementation_shizuku_experimental_desc">فعال کردن ویژگی‌های آزمایشی بک‌اند Shizuku (مانند قفل کردن اکتیویتی‌های مشخص). ممکن است باعث ناپایداری شود.</string>
+    <string name="settings_screen_about_title">درباره</string>
+    <string name="settings_screen_developer_title">توسعه‌دهنده</string>
+    <string name="settings_screen_developer_name">Riyad M</string>
+    <string name="settings_screen_source_code_title">کد منبع</string>
+    <string name="settings_screen_source_code_desc">مشاهدهٔ کد منبع در GitHub</string>
+    <string name="settings_screen_support_development_title">حمایت از توسعه</string>
+    <string name="settings_screen_support_development_desc">به توسعهٔ این برنامه کمک کنید</string>
+
+    <!-- AppLockUtils.kt -->
+    <string name="utils_battery_ignore_toast">لطفاً به برنامهٔ ما اجازه دهید بهینه‌سازی باتری را نادیده بگیرد.</string>
+    <string name="utils_battery_specific_settings_not_found_toast">تنظیمات مشخص پیدا نشد. لطفاً برنامه را از محدودیت‌های باتری خارج کنید.</string>
+    <string name="utils_battery_settings_not_found_toast">هیچ تنظیمات باتری باز نشد.</string>
+    <string name="utils_usage_permission_error_log">خطا هنگام بررسی مجوز استفاده: </string>
+
+    <!-- ShizukuPermissionDialog.kt -->
+    <string name="shizuku_permission_dialog_title">اعطای مجوز Shizuku</string>
+    <string name="shizuku_permission_dialog_text_1">حالت Shizuku را فعال کرده‌اید، اما برنامه برای کارکرد صحیح به مجوزهای بیشتری نیاز دارد.</string>
+    <string name="dialog_text_press_grant_permission_to_open_settings">برای باز کردن تنظیمات و اعطای مجوزهای لازم، روی «اعطای مجوز» ضربه بزنید.</string>
+    <string name="grant_permission_button">اعطای مجوز</string>
+    <string name="open_settings_button">باز کردن تنظیمات</string>
+
+    <!-- DeviceAdminPermissionDialog.kt -->
+    <string name="device_admin_permission_dialog_title">مجوز مدیر دستگاه ضروری است</string>
+    <string name="device_admin_permission_dialog_text">حالت جلوگیری از حذف نصب را فعال کرده‌اید و این حالت برای محافظت از برنامه به مجوز مدیر دستگاه نیاز دارد.</string>
+
+    <!-- AntiUninstallAccessibilityPermissionDialog.kt -->
+    <string name="anti_uninstall_accessibility_permission_dialog_title">مجوز دسترسی‌پذیری ضروری است</string>
+    <string name="anti_uninstall_accessibility_permission_dialog_text">حالت جلوگیری از حذف نصب را فعال کرده‌اید، اما برنامه برای اعمال آن به مجوز دسترسی‌پذیری نیاز دارد.</string>
+
+    <!-- AdminPasswordVerificationDialog.kt -->
+    <string name="admin_password_verification_dialog_title">تأیید گذرواژه ضروری است</string>
+    <string name="admin_password_verification_dialog_text">برای غیرفعال کردن مجوزهای مدیر، گذرواژهٔ App Lock را وارد کنید</string>
+    <string name="password_label">گذرواژه</string>
+    <string name="password_empty_error">گذرواژه نمی‌تواند خالی باشد</string>
+    <string name="incorrect_password_error">گذرواژه نادرست است</string>
+    <string name="verify_button">تأیید</string>
+
+    <!-- AccessibilityServiceGuideDialog.kt -->
+    <string name="accessibility_guide_dialog_title">فعال‌سازی سرویس دسترسی‌پذیری</string>
+    <string name="accessibility_guide_dialog_text_1">App Lock برای تشخیص باز شدن برنامه‌های محافظت‌شده به مجوز دسترسی‌پذیری نیاز دارد.</string>
+    <string name="accessibility_guide_dialog_text_2">لطفاً مراحل زیر را دنبال کنید:</string>
+    <string name="accessibility_guide_dialog_text_3">
+۱. روی «باز کردن تنظیمات» در زیر ضربه بزنید\n
+۲. کلید را فعال کنید\n
+۳. در پنجرهٔ تأیید، روی «اجازه دادن» ضربه بزنید.
+    </string>
+    <string name="accessibility_guide_open_settings_button">باز کردن تنظیمات</string>
+    <string name="settings_screen_about_and_support_title">درباره و پشتیبانی</string>
+    <string name="settings_screen_join_community_title">به جامعه بپیوندید</string>
+    <string name="settings_screen_unlock_duration_summary_minutes">%1$d دقیقه</string>
+    <string name="settings_screen_unlock_duration_summary_immediate">قفل فوری</string>
+    <string name="settings_screen_biometric_auth_desc_available">استفاده از اثر انگشت یا تشخیص چهره برای باز کردن برنامه‌ها</string>
+    <string name="settings_screen_biometric_auth_desc_unavailable">احراز هویت بیومتریک پیکربندی نشده یا در دسترس نیست.
+    </string>
+    <string name="settings_screen_shizuku_permission_granted">مجوز Shizuku داده شد</string>
+    <string name="settings_screen_shizuku_permission_required_desc">برای ویژگی‌های پیشرفته، مجوز Shizuku ضروری است.
+    </string>
+    <string name="settings_screen_shizuku_not_running_toast">Shizuku در حال اجرا نیست</string>
+    <string name="settings_screen_usage_permission_toast">لطفاً مجوز دسترسی به آمار استفاده را بدهید.
+    </string>
+    <string name="settings_screen_unlock_duration_dialog_description_new">مدتی را انتخاب کنید که برنامه‌ها پس از وارد کردن پین باید باز بمانند:
+    </string>
+    <string name="settings_screen_unlock_duration_dialog_option_immediate">قفل فوری</string>
+    <string name="settings_screen_unlock_duration_dialog_option_minute">%1$d دقیقه</string>
+    <string name="settings_screen_unlock_duration_dialog_option_hour">یک ساعت</string>
+    <string name="settings_screen_permission_required_dialog_text_1">برای فعال کردن حفاظت در برابر حذف نصب، App Lock به دو مجوز نیاز دارد:
+    </string>
+    <string name="settings_screen_permission_required_dialog_text_2">۱. مدیر دستگاه - از حذف نصب جلوگیری می‌کند\n۲. سرویس دسترسی‌پذیری - استفاده از برنامه‌ها را پایش می‌کند\n\nاین مجوزها به محافظت از برنامه در برابر حذف ناخواسته کمک می‌کنند.
+    </string>
+    <string name="settings_screen_device_admin_dialog_text_1">App Lock برای جلوگیری از حذف نصب به مجوز مدیر دستگاه نیاز دارد.
+    </string>
+    <string name="settings_screen_device_admin_dialog_text_2">این مجوز به برنامه اجازه می‌دهد:\n• از حذف نصب خودش جلوگیری کند\n• تنظیمات قفل برنامه‌ها را محافظت کند\n\nاین مجوز بر عملکرد عادی دستگاه شما تأثیری ندارد.
+    </string>
+    <string name="settings_screen_accessibility_dialog_text_1">App Lock برای پایش استفاده از برنامه‌ها به مجوز سرویس دسترسی‌پذیری نیاز دارد.
+    </string>
+    <string name="settings_screen_accessibility_dialog_text_2">این مجوز به برنامه اجازه می‌دهد:\n• باز شدن برنامه‌ها را تشخیص دهد\n• در صورت نیاز صفحهٔ قفل را نمایش دهد\n• حفاظت یکپارچه از برنامه‌ها را فراهم کند
+    </string>
+    <string name="settings_screen_accessibility_dialog_text_3">حریم خصوصی شما محافظت می‌شود و هیچ داده‌ای جمع‌آوری یا به اشتراک گذاشته نمی‌شود.
+    </string>
+    <string name="settings_screen_backend_implementation_shizuku_advanced">پیشرفته</string>
+    <string name="settings_screen_fallback_selection_dialog_title">انتخاب روش جایگزین</string>
+    <string name="settings_screen_fallback_selection_dialog_desc">روش جایگزینی را برای زمانی که روش اصلی ناموفق است انتخاب کنید:
+    </string>
+    <string name="confirm_button">تأیید</string>
+    <string name="enable_button">فعال‌سازی</string>
+    <string name="settings_screen_advanced_title">پیشرفته</string>
+    <string name="settings_screen_export_logs_title">خروجی گرفتن گزارش‌ها</string>
+    <string name="settings_screen_export_logs_desc">خروجی گرفتن گزارش‌های برنامه برای عیب‌یابی.</string>
+    <string name="settings_Screen_export_audit">خروجی گرفتن گزارش‌های امنیتی</string>
+    <string name="settings_screen_export_audit_desc">خروجی گرفتن گزارش‌های امنیتی برای بررسی.</string>
+    <string name="settings_screen_export_logs_success">گزارش‌ها خروجی گرفته شدند</string>
+    <string name="settings_screen_export_logs_error">خروجی گرفتن گزارش‌ها ممکن نشد</string>
+    <string name="settings_screen_version_template">نسخه %1$s</string>
+
+    <!-- Pattern Lock Strings -->
+    <string name="enter_pattern_to_continue">برای ادامه، الگو را رسم کنید</string>
+    <string name="incorrect_pattern_try_again">الگو نادرست است. لطفاً دوباره تلاش کنید.</string>
+    <!-- Permission Warning Banner Strings -->
+    <string name="permission_warning_overlay_title">نمایش روی سایر برنامه‌ها</string>
+    <string name="permission_warning_overlay_desc">صفحهٔ قفل را روی برنامه‌های محافظت‌شده نمایش می‌دهد.</string>
+    <string name="permission_warning_accessibility_title">سرویس دسترسی‌پذیری</string>
+    <string name="permission_warning_accessibility_desc">باز شدن برنامه‌های محافظت‌شده را تشخیص می‌دهد.</string>
+    <string name="permission_warning_usage_stats_title">دسترسی به آمار استفاده</string>
+    <string name="permission_warning_usage_stats_desc">باز شدن برنامه‌های محافظت‌شده را تشخیص می‌دهد.</string>
+    <string name="permission_warning_shizuku_title">مجوز Shizuku</string>
+    <string name="permission_warning_shizuku_desc">باز شدن برنامه‌های محافظت‌شده را به‌صورت ایمن تشخیص می‌دهد.</string>
+    <string name="permission_warning_device_admin_title">مدیر دستگاه</string>
+    <string name="permission_warning_device_admin_desc">از حذف نصب App Lock Revived جلوگیری می‌کند.</string>
+
+    <string name="join_community">به جامعه بپیوندید</string>
+    <string name="join_community_desc">به جامعهٔ Discord ما بپیوندید تا با سایر کاربران در ارتباط باشید، بازخورد بدهید و از آخرین اخبار و ویژگی‌ها باخبر شوید.</string>
+    <string name="join_discord">پیوستن به Discord</string>
+    <string name="maybe_later">شاید بعداً</string>
+
+    <!-- Lock screen -->
+    <string name="lock_enter_pin">پین را وارد کنید</string>
+    <string name="lock_draw_pattern">الگو را رسم کنید</string>
+    <string name="lock_enter_password">گذرواژه را وارد کنید</string>
+    <string name="lock_wrong_pin">پین نادرست است</string>
+    <string name="lock_wrong_pattern">الگو نادرست است</string>
+    <string name="lock_wrong_password">گذرواژه نادرست است</string>
+    <string name="lock_lockout_message">تلاش‌های بسیار زیاد. بعد از %1$s دوباره تلاش کنید</string>
+    <string name="lock_close_cd">بستن و رفتن به صفحهٔ اصلی</string>
+    <string name="lock_backspace_cd">حذف</string>
+    <string name="lock_confirm_cd">باز کردن</string>
+    <string name="lock_unlock_button">باز کردن</string>
+    <string name="lock_use_biometrics">استفاده از احراز هویت بیومتریک</string>
+    <string name="lock_biometric_subtitle">برای ادامه، از اثر انگشت یا چهره استفاده کنید</string>
+    <string name="lock_biometric_waiting">در انتظار تأیید احراز هویت بیومتریک</string>
+    <string name="lock_app_icon_cd">آیکون %1$s</string>
+    <string name="lock_pin_progress_cd">%1$d رقم وارد شد</string>
+    <string name="lock_pattern_pad_cd">صفحهٔ الگو</string>
+    <string name="lock_show_password_cd">نمایش گذرواژه</string>
+    <string name="lock_hide_password_cd">مخفی کردن گذرواژه</string>
+    <string name="lock_admin_title">غیرفعال کردن جلوگیری از حذف نصب</string>
+    <string name="lock_admin_cancel_cd">لغو</string>
+
+    <!-- App intro -->
+    <string name="intro_welcome_title">به App Lock Revived خوش آمدید</string>
+    <string name="intro_welcome_desc">از برنامه‌ها و حریم خصوصی خود محافظت کنید. ما شما را در یک راه‌اندازی سریع همراهی می‌کنیم؛ کمتر از یک دقیقه طول می‌کشد.</string>
+    <string name="intro_page_indicator">گام %1$d از %2$d</string>
+    <string name="intro_back">بازگشت</string>
+    <string name="intro_allow_button">اجازه دادن</string>
+    <string name="intro_status_granted">داده شد</string>
+    <string name="intro_status_not_granted">هنوز داده نشده</string>
+    <string name="intro_open_app_info">باز کردن اطلاعات برنامه</string>
+    <string name="intro_battery_title">App Lock را در حال اجرا نگه دارید</string>
+    <string name="intro_battery_desc">ممکن است Android برای صرفه‌جویی در باتری، اجرای App Lock Revived در پس‌زمینه را متوقف کند. در این صورت، پس از راه‌اندازی مجدد یا چند دقیقه، برنامه‌ها دیگر قفل نمی‌شوند. به آن اجازه دهید بدون محدودیت باتری اجرا شود.</string>
+    <string name="intro_battery_oem_hint">در برخی گوشی‌ها (Xiaomi، Samsung، OnePlus، Huawei، Oppo، Vivo و…) همچنین اطلاعات برنامه را باز کنید، مصرف باتری را روی «بدون محدودیت» بگذارید و در صورت وجود، اجرای خودکار را فعال کنید.</string>
+    <string name="intro_accessibility_desc">App Lock Revived از سرویس دسترسی‌پذیری فقط برای تشخیص باز شدن برنامه‌های محافظت‌شده استفاده می‌کند. روی «اجازه دادن» ضربه بزنید، App Lock Revived را در فهرست پیدا کنید و آن را فعال کنید.</string>
+    <string name="intro_shizuku_not_running">Shizuku در حال اجرا نیست. آن را از برنامهٔ Shizuku اجرا کنید، سپس دوباره روی «اجازه دادن» ضربه بزنید.</string>
+
+    <!-- Android 13+ restricted settings -->
+    <string name="ob_restricted_settings_title">پیام «تنظیمات محدود» نمایش داده می‌شود؟</string>
+    <string name="ob_restricted_settings_desc">Android سرویس دسترسی‌پذیری را برای برنامه‌های نصب‌شده از خارج از فروشگاه مسدود می‌کند تا زمانی که شما اجازه دهید.</string>
+    <string name="ob_restricted_settings_steps">۱. روی «باز کردن اطلاعات برنامه» در زیر ضربه بزنید\n۲. روی ⋮ در گوشهٔ بالا ضربه بزنید\n۳. «اجازهٔ تنظیمات محدود» را انتخاب و تأیید کنید\n۴. برگردید و سرویس را فعال کنید</string>
+
+    <!-- Permission dialogs -->
+    <string name="ob_accessibility_guide_steps">۱. روی «باز کردن تنظیمات» ضربه بزنید\n۲. App Lock Revived را پیدا کنید (ممکن است در بخش برنامه‌های دانلودشده یا نصب‌شده باشد)\n۳. آن را فعال کنید و روی «اجازه دادن» ضربه بزنید</string>
+    <string name="ob_usage_stats_dialog_title">اعطای دسترسی به آمار استفاده</string>
+    <string name="ob_usage_stats_dialog_text">حالت آمار استفاده را انتخاب کرده‌اید، اما App Lock Revived برای تشخیص باز شدن برنامه‌های محافظت‌شده به دسترسی آمار استفاده نیاز دارد.</string>
+
+    <!-- Set / change lock -->
+    <string name="setup_title_new">پیکربندی قفل</string>
+    <string name="setup_title_change">تغییر قفل</string>
+    <string name="setup_type_pin">پین</string>
+    <string name="setup_type_pattern">الگو</string>
+    <string name="setup_type_password">گذرواژه</string>
+    <string name="setup_create_pin">یک پین بسازید</string>
+    <string name="setup_confirm_pin">پین را تأیید کنید</string>
+    <string name="setup_verify_pin">پین فعلی را وارد کنید</string>
+    <string name="setup_create_pattern">الگویی رسم کنید</string>
+    <string name="setup_confirm_pattern">دوباره آن را رسم کنید</string>
+    <string name="setup_verify_pattern">الگوی فعلی را رسم کنید</string>
+    <string name="setup_create_password">یک گذرواژه بسازید</string>
+    <string name="setup_confirm_password">گذرواژه را تأیید کنید</string>
+    <string name="setup_verify_password">گذرواژهٔ فعلی را وارد کنید</string>
+    <string name="setup_hint_pin">حداقل ۴ رقم استفاده کنید</string>
+    <string name="setup_hint_pattern">حداقل ۴ نقطه را به هم وصل کنید</string>
+    <string name="setup_hint_password">حداقل ۴ کاراکتر استفاده کنید</string>
+    <string name="setup_hint_confirm">برای تأیید دوباره وارد کنید</string>
+    <string name="setup_hint_verify">قبل از تغییر قفل، هویت خود را تأیید کنید</string>
+    <string name="setup_pattern_too_short">حداقل ۴ نقطه را به هم وصل کنید</string>
+    <string name="setup_patterns_dont_match">الگوها یکسان نیستند. دوباره تلاش کنید.</string>
+    <string name="setup_continue">ادامه</string>
+    <string name="setup_confirm">تأیید</string>
+    <string name="setup_delete">حذف</string>
+    <string name="setup_show_password">نمایش گذرواژه</string>
+    <string name="setup_hide_password">مخفی کردن گذرواژه</string>
+    <string name="setup_use_keyboard">استفاده از صفحه‌کلید</string>
+    <string name="setup_use_keypad">استفاده از صفحه‌کلید عددی</string>
+    <string name="setup_digits_entered">%1$d رقم وارد شد</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_lock_now_label">همه را الان قفل کن</string>
+    <string name="tile_lock_now_subtitle_active">حفاظت فعال است</string>
+    <string name="tile_lock_now_subtitle_inactive">حفاظت متوقف است</string>
+    <string name="tile_lock_now_done">همهٔ برنامه‌ها قفل شدند</string>
+
+    <!-- Auto-lock newly installed apps -->
+    <string name="auto_lock_channel_name">برنامه‌های قفل‌شدهٔ خودکار</string>
+    <string name="auto_lock_channel_description">هنگام قفل خودکار برنامه‌ای که به‌تازگی نصب شده نمایش داده می‌شود</string>
+    <string name="auto_lock_notification_title">%1$s به‌صورت خودکار قفل شد</string>
+    <string name="auto_lock_notification_text">برای مدیریت برنامه‌های قفل‌شده ضربه بزنید</string>
+
+    <!-- Protection services -->
+    <string name="service_channel_name_usage">سرویس حفاظت (آمار استفاده)</string>
+    <string name="service_channel_name_shizuku">سرویس حفاظت (Shizuku)</string>
+    <string name="service_notification_text">در حال محافظت از برنامه‌های شما</string>
+    <string name="service_notification_text_shizuku">در حال محافظت از برنامه‌های شما با Shizuku</string>
+    <string name="service_notification_waiting_shizuku">در انتظار اجرای Shizuku…</string>
+    <string name="anti_uninstall_blocked_toast">برای حذف این محدودیت، جلوگیری از حذف نصب را در App Lock Revived غیرفعال کنید.</string>
+
+    <!-- Updates dialog -->
+    <string name="update_dialog_title">به‌روزرسانی موجود است</string>
+    <string name="update_dialog_version_change">v%1$s → v%2$s</string>
+    <string name="update_dialog_whats_new">تازه‌ها</string>
+    <string name="update_dialog_no_notes">یادداشت نسخه‌ای موجود نیست.</string>
+    <string name="update_dialog_download">دانلود</string>
+    <string name="update_dialog_download_size">دانلود (%1$s)</string>
+    <string name="update_dialog_later">بعداً</string>
+    <string name="update_dialog_skip">رد کردن این نسخه</string>
+    <string name="update_dialog_icon_description">آیکون App Lock Revived</string>
+    <string name="update_dialog_no_browser">هیچ برنامه‌ای برای باز کردن پیوند دانلود موجود نیست</string>
+
+    <!-- Home: protection status -->
+    <string name="applist_status_active_title">حفاظت فعال است</string>
+    <string name="applist_status_paused_title">حفاظت موقتاً متوقف است</string>
+    <string name="applist_status_paused_desc">برنامه‌های قفل‌شده بدون درخواست باز می‌شوند. برای ادامه ضربه بزنید.</string>
+    <string name="applist_status_setup_title">حفاظت نیازمند توجه شماست</string>
+    <string name="applist_status_setup_desc">%1$s ضروری است. برای رفع مشکل ضربه بزنید.</string>
+    <string name="applist_status_stopped_title">سرویس قفل در حال اجرا نیست</string>
+    <string name="applist_status_stopped_desc">برای راه‌اندازی مجدد سرویس %1$s ضربه بزنید.</string>
+    <string name="applist_status_active_desc">%1$s · %2$s</string>
+    <string name="applist_status_secondary_issue">جلوگیری از حذف نصب: %1$s ضروری است</string>
+    <string name="applist_status_fix">رفع</string>
+    <string name="applist_status_switch_cd">حفاظت</string>
+    <string name="applist_backend_accessibility">دسترسی‌پذیری</string>
+    <string name="applist_backend_usage_stats">دسترسی به آمار استفاده</string>
+    <string name="applist_backend_shizuku">Shizuku</string>
+    <plurals name="applist_locked_count">
+        <item quantity="zero">%d برنامه قفل‌شده</item>
+        <item quantity="one">%d برنامه قفل‌شده</item>
+        <item quantity="two">%d برنامه قفل‌شده</item>
+        <item quantity="few">%d برنامه قفل‌شده</item>
+        <item quantity="many">%d برنامه قفل‌شده</item>
+        <item quantity="other">%d برنامه قفل‌شده</item>
+    </plurals>
+
+    <!-- Home: top bar -->
+    <string name="applist_more_options_cd">گزینه‌های بیشتر</string>
+    <string name="applist_menu_lock_all_now">همه را الان قفل کن</string>
+    <string name="applist_locked_all_now">همهٔ برنامه‌ها دوباره درخواست احراز هویت خواهند کرد</string>
+    <string name="applist_menu_trigger_exclusions">استثناهای اجرا</string>
+    <string name="applist_menu_prevent_uninstall">جلوگیری از حذف نصب</string>
+    <string name="applist_menu_show_system_apps">نمایش برنامه‌های سیستم</string>
+
+    <!-- Search, filters and sorting -->
+    <string name="applist_search_placeholder">جستجوی برنامه‌ها یا نام بسته‌ها</string>
+    <string name="applist_search_clear_cd">پاک کردن جستجو</string>
+    <string name="applist_filter_all">همه</string>
+    <string name="applist_filter_locked">قفل‌شده</string>
+    <string name="applist_filter_unlocked">قفل‌نشده</string>
+    <string name="applist_filter_system">سیستم</string>
+    <string name="applist_sort_cd">ترتیب نمایش</string>
+    <string name="applist_sort_name">الف–ی</string>
+    <string name="applist_sort_recent">اخیراً نصب‌شده</string>
+
+    <!-- Sections and rows -->
+    <string name="applist_section_locked">قفل‌شده</string>
+    <string name="applist_section_other">سایر برنامه‌ها</string>
+    <string name="applist_section_count">%1$s · %2$d</string>
+    <string name="applist_select_action_label">انتخاب</string>
+    <string name="applist_system_supporting">سیستم · %1$s</string>
+    <string name="applist_remove_package_cd">حذف %1$s</string>
+
+    <!-- Empty and loading -->
+    <string name="applist_loading">در حال بارگذاری برنامه‌ها…</string>
+    <string name="applist_empty_search_title">هیچ برنامه‌ای با «%1$s» مطابقت ندارد</string>
+    <string name="applist_empty_search_desc">نام یا بستهٔ دیگری را امتحان کنید.</string>
+    <string name="applist_empty_locked_title">هنوز هیچ برنامه‌ای قفل نشده</string>
+    <string name="applist_empty_locked_desc">برای قفل کردن هر برنامه، کلید کنار آن را فعال کنید.</string>
+    <string name="applist_empty_generic_title">چیزی برای نمایش نیست</string>
+    <string name="applist_empty_generic_desc">فیلتر دیگری را امتحان کنید.</string>
+
+    <!-- Multi-select -->
+    <plurals name="applist_selected_count">
+        <item quantity="zero">%d انتخاب شد</item>
+        <item quantity="one">%d انتخاب شد</item>
+        <item quantity="two">%d انتخاب شد</item>
+        <item quantity="few">%d انتخاب شد</item>
+        <item quantity="many">%d انتخاب شد</item>
+        <item quantity="other">%d انتخاب شد</item>
+    </plurals>
+    <string name="applist_action_lock">قفل کردن موارد انتخاب‌شده</string>
+    <string name="applist_action_unlock">باز کردن موارد انتخاب‌شده</string>
+    <string name="applist_action_select_all">انتخاب همه</string>
+    <string name="applist_action_close_selection">لغو انتخاب</string>
+    <plurals name="applist_bulk_locked">
+        <item quantity="zero">%d برنامه قفل شد</item>
+        <item quantity="one">%d برنامه قفل شد</item>
+        <item quantity="two">%d برنامه قفل شد</item>
+        <item quantity="few">%d برنامه قفل شد</item>
+        <item quantity="many">%d برنامه قفل شد</item>
+        <item quantity="other">%d برنامه قفل شد</item>
+    </plurals>
+    <plurals name="applist_bulk_unlocked">
+        <item quantity="zero">%d برنامه باز شد</item>
+        <item quantity="one">%d برنامه باز شد</item>
+        <item quantity="two">%d برنامه باز شد</item>
+        <item quantity="few">%d برنامه باز شد</item>
+        <item quantity="many">%d برنامه باز شد</item>
+        <item quantity="other">%d برنامه باز شد</item>
+    </plurals>
+    <string name="applist_undo">واگرد</string>
+
+    <!-- Shared: package lists -->
+    <string name="applist_navigate_back_cd">بازگشت</string>
+    <string name="applist_show_system_apps">برنامه‌های سیستم</string>
+    <string name="applist_add_package_cd">افزودن دستی بسته</string>
+    <string name="applist_add_package_title">افزودن دستی بسته</string>
+    <string name="applist_package_name_label">نام بسته</string>
+    <string name="applist_package_name_placeholder">com.example.app</string>
+    <string name="applist_package_name_invalid">یک نام بستهٔ معتبر وارد کنید</string>
+    <string name="applist_add">افزودن</string>
+    <string name="applist_cancel">لغو</string>
+    <string name="applist_manual_package_desc">نصب‌نشده · افزوده‌شده به‌صورت دستی</string>
+    <string name="applist_section_manual">افزوده‌شده به‌صورت دستی</string>
+    <string name="applist_section_installed">برنامه‌های نصب‌شده</string>
+
+    <!-- Trigger exclusions -->
+    <string name="trigger_exclusions_title">استثناهای اجرا</string>
+    <string name="trigger_exclusions_hero_title">برنامه‌هایی که هرگز قفل را فعال نمی‌کنند</string>
+    <string name="trigger_exclusions_hero_desc">هنگام جابه‌جایی از این برنامه‌ها به یک برنامهٔ قفل‌شده، صفحهٔ قفل نمایش داده نمی‌شود. مناسب برای صفحه‌کلیدها، لانچرها و پنجره‌های شناور.</string>
+    <string name="trigger_exclusions_section_excluded">استثناشده</string>
+    <string name="trigger_exclusions_add_desc">نام بستهٔ برنامه‌ای را وارد کنید که می‌خواهید استثنا شود.</string>
+    <plurals name="trigger_exclusions_count">
+        <item quantity="zero">%d برنامه استثناشده</item>
+        <item quantity="one">%d برنامه استثناشده</item>
+        <item quantity="two">%d برنامه استثناشده</item>
+        <item quantity="few">%d برنامه استثناشده</item>
+        <item quantity="many">%d برنامه استثناشده</item>
+        <item quantity="other">%d برنامه استثناشده</item>
+    </plurals>
+
+    <!-- Prevent uninstall -->
+    <string name="anti_uninstall_title">جلوگیری از حذف نصب</string>
+    <string name="anti_uninstall_section_protected">محافظت‌شده</string>
+    <string name="anti_uninstall_add_desc">نام بستهٔ برنامه‌ای را وارد کنید که می‌خواهید از حذف نصب آن جلوگیری شود.</string>
+    <plurals name="anti_uninstall_count">
+        <item quantity="zero">%d برنامه محافظت‌شده</item>
+        <item quantity="one">%d برنامه محافظت‌شده</item>
+        <item quantity="two">%d برنامه محافظت‌شده</item>
+        <item quantity="few">%d برنامه محافظت‌شده</item>
+        <item quantity="many">%d برنامه محافظت‌شده</item>
+        <item quantity="other">%d برنامه محافظت‌شده</item>
+    </plurals>
+    <string name="anti_uninstall_outdated_title">Shizuku نیازمند به‌روزرسانی است</string>
+    <string name="anti_uninstall_ready_title">Shizuku متصل است</string>
+    <string name="anti_uninstall_ready_desc">تا زمانی که کلید برنامه‌های محافظت‌شده را اینجا غیرفعال نکنید، حذف نصب آن‌ها ممکن نیست. Shizuku فقط هنگام تغییر حفاظت لازم است.</string>
+    <string name="anti_uninstall_not_installed_title">Shizuku نصب نیست</string>
+    <string name="anti_uninstall_not_installed_desc">برای جلوگیری از حذف نصب بدون دسترسی روت، به Shizuku (یا Sui روی دستگاه‌های روت‌شده) نیاز است. برای تغییر حفاظت، آن را نصب کنید.</string>
+    <string name="anti_uninstall_not_running_title">Shizuku در حال اجرا نیست</string>
+    <string name="anti_uninstall_not_running_desc">Shizuku را باز کنید و آن را از طریق اشکال‌زدایی بی‌سیم یا روت اجرا کنید، سپس بازگردید. حفاظت فعلی شما دست‌نخورده می‌ماند.</string>
+    <string name="anti_uninstall_permission_title">مجوز Shizuku ضروری است</string>
+    <string name="anti_uninstall_permission_desc">به App Lock Revived اجازه دهید از Shizuku استفاده کند تا بتواند برنامه‌های قابل حذف نصب را تغییر دهد.</string>
+    <string name="anti_uninstall_action_install">نصب Shizuku</string>
+    <string name="anti_uninstall_action_open">باز کردن Shizuku</string>
+    <string name="anti_uninstall_action_grant">اعطای مجوز</string>
+    <string name="anti_uninstall_action_retry">بررسی دوباره</string>
+    <string name="anti_uninstall_needs_shizuku">برای تغییر حفاظت در برابر حذف نصب، ابتدا Shizuku را اجرا کنید</string>
+    <string name="anti_uninstall_toggle_failed">تغییر حفاظت در برابر حذف نصب برای %1$s ممکن نشد</string>
+    <string name="anti_uninstall_shizuku_old">این نسخهٔ Shizuku بسیار قدیمی است. لطفاً Shizuku را به‌روزرسانی کنید.</string>
+    <string name="anti_uninstall_remove_all">حذف حفاظت از همهٔ برنامه‌ها</string>
+    <string name="anti_uninstall_remove_all_title">همهٔ حفاظت‌ها حذف شوند؟</string>
+    <string name="anti_uninstall_remove_all_desc">به همهٔ برنامه‌های محافظت‌شده در این دستگاه، از جمله برنامه‌های محافظت‌شده خارج از این فهرست، اجازهٔ حذف نصب دوباره داده می‌شود.</string>
+    <string name="anti_uninstall_remove_all_confirm">حذف</string>
+    <plurals name="anti_uninstall_removed_count">
+        <item quantity="zero">حفاظت از %d برنامه حذف شد</item>
+        <item quantity="one">حفاظت از %d برنامه حذف شد</item>
+        <item quantity="two">حفاظت از %d برنامه حذف شد</item>
+        <item quantity="few">حفاظت از %d برنامه حذف شد</item>
+        <item quantity="many">حفاظت از %d برنامه حذف شد</item>
+        <item quantity="other">حفاظت از %d برنامه حذف شد</item>
+    </plurals>
+
+    <!-- Settings: sections -->
+    <string name="settings_section_appearance">ظاهر</string>
+    <string name="settings_section_lock_screen">صفحهٔ قفل</string>
+    <string name="settings_section_protection">حفاظت</string>
+    <string name="settings_section_privacy">حریم خصوصی</string>
+    <string name="settings_section_backup">پشتیبان‌گیری و بازیابی</string>
+    <string name="settings_section_updates">به‌روزرسانی‌ها</string>
+
+    <!-- Appearance -->
+    <string name="settings_theme_title">پوسته</string>
+    <string name="settings_theme_system">سیستم</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_theme_dark">تیره</string>
+    <string name="settings_dynamic_color_title">رنگ‌های پویا</string>
+    <string name="settings_dynamic_color_desc">استفاده از رنگ‌های تصویر پس‌زمینه</string>
+    <string name="settings_amoled_title">سیاه مطلق</string>
+    <string name="settings_amoled_desc">استفاده از پس‌زمینهٔ کاملاً سیاه در پوستهٔ تیره</string>
+    <string name="settings_amoled_desc_needs_dark">در صورت فعال بودن پوستهٔ تیره در دسترس است</string>
+
+    <!-- Lock screen -->
+    <string name="settings_biometric_desc_available">استفاده از اثر انگشت یا تشخیص چهره</string>
+    <string name="settings_biometric_desc_unavailable">هیچ حسگر بیومتریکی روی این دستگاه پیکربندی نشده است</string>
+    <string name="settings_biometric_auto_prompt_title">نمایش خودکار پنجرهٔ احراز هویت</string>
+    <string name="settings_biometric_auto_prompt_desc">باز شدن فوری پنجرهٔ اثر انگشت یا چهره با ظاهر شدن صفحهٔ قفل</string>
+    <string name="settings_biometric_auto_prompt_desc_disabled">برای استفاده، باز کردن با احراز هویت بیومتریک را فعال کنید</string>
+    <string name="settings_scramble_keypad_title">به‌هم‌ریختن صفحه‌کلید پین</string>
+    <string name="settings_scramble_keypad_desc">به‌هم‌ریختن اعداد در هر بار، تا دیگران از روی حرکت انگشت شما پین را نفهمند</string>
+    <string name="settings_scramble_keypad_desc_pin_only">فقط با قفل پین در دسترس است</string>
+    <string name="settings_auto_unlock_desc">باز شدن فوری پس از وارد کردن پین صحیح، بدون فشردن تأیید</string>
+    <string name="settings_disable_haptics_title">غیرفعال کردن بازخورد لمسی</string>
+
+    <!-- Security -->
+    <string name="settings_change_pattern_title">تغییر الگو</string>
+    <string name="settings_change_pattern_desc">رسم یک الگوی باز کردن جدید</string>
+    <string name="settings_change_password_title">تغییر گذرواژه</string>
+    <string name="settings_change_password_desc">تعیین گذرواژهٔ جدید</string>
+    <string name="settings_unlock_duration_until_screen_off">تا خاموش شدن صفحه</string>
+    <string name="settings_unlock_duration_sheet_desc">مدتی که برنامه پس از باز شدن، باز می‌ماند</string>
+    <plurals name="settings_unlock_duration_minutes">
+        <item quantity="zero">%1$d دقیقه</item>
+        <item quantity="one">%1$d دقیقه</item>
+        <item quantity="two">%1$d دقیقه</item>
+        <item quantity="few">%1$d دقیقه</item>
+        <item quantity="many">%1$d دقیقه</item>
+        <item quantity="other">%1$d دقیقه</item>
+    </plurals>
+    <string name="settings_failed_attempts_title">تلاش‌های ناموفق پیش از قفل شدن</string>
+    <string name="settings_failed_attempts_desc">قفل کردن ورودی برای مدتی پس از چند تلاش ناموفق</string>
+    <string name="settings_failed_attempts_off">خاموش</string>
+    <string name="settings_lockout_duration_title">مدت قفل شدن</string>
+    <string name="settings_lockout_duration_desc">با تکرار قفل شدن، دو برابر می‌شود</string>
+    <string name="settings_lockout_duration_desc_disabled">برای استفاده، قفل شدن پس از تلاش‌های ناموفق را فعال کنید</string>
+    <string name="settings_lockout_seconds_short">%1$d ث</string>
+    <string name="settings_lockout_minutes_short">%1$d د</string>
+
+    <!-- Protection -->
+    <string name="settings_auto_lock_new_apps_title">قفل کردن برنامه‌های تازه نصب‌شده</string>
+    <string name="settings_auto_lock_new_apps_desc">قفل کردن خودکار برنامه‌ها بلافاصله پس از نصب</string>
+
+    <!-- Privacy -->
+    <string name="settings_unlock_history_title">تاریخچهٔ باز کردن</string>
+    <string name="settings_unlock_history_desc">نگهداری سابقهٔ محلی تلاش‌های باز کردن. خاموش کردن این گزینه سابقه را حذف می‌کند.</string>
+    <string name="settings_view_unlock_history_title">مشاهدهٔ تاریخچهٔ باز کردن</string>
+    <string name="settings_view_unlock_history_desc">مشاهدهٔ باز کردن‌های اخیر و تلاش‌های ناموفق</string>
+
+    <!-- Backup -->
+    <string name="settings_backup_export_title">خروجی گرفتن پشتیبان</string>
+    <string name="settings_backup_export_desc">ذخیرهٔ برنامه‌های قفل‌شده و تنظیمات در یک فایل</string>
+    <string name="settings_backup_import_title">بازیابی از پشتیبان</string>
+    <string name="settings_backup_import_desc">جایگزینی برنامه‌های قفل‌شده و تنظیمات با یک فایل پشتیبان</string>
+    <string name="settings_backup_footer">پشتیبان هرگز شامل پین، الگو یا گذرواژه نیست.</string>
+    <string name="settings_backup_export_success">پشتیبان ذخیره شد</string>
+    <string name="settings_backup_export_failed">ذخیرهٔ پشتیبان ممکن نشد: %1$s</string>
+    <string name="settings_backup_import_invalid">این فایل پشتیبان App Lock Revived نیست</string>
+    <string name="settings_backup_import_newer_version">این پشتیبان با نسخهٔ جدیدتری از App Lock Revived ساخته شده است. برنامه را به‌روزرسانی کنید و دوباره تلاش کنید.</string>
+    <string name="settings_backup_import_failed">خواندن پشتیبان ممکن نشد: %1$s</string>
+    <string name="settings_backup_no_file_picker">هیچ برنامه‌ای برای انتخاب فایل در دسترس نیست</string>
+    <string name="settings_backup_restore_complete_title">پشتیبان بازیابی شد</string>
+    <plurals name="settings_backup_restored_apps">
+        <item quantity="zero">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+        <item quantity="one">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+        <item quantity="two">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+        <item quantity="few">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+        <item quantity="many">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+        <item quantity="other">%1$d برنامهٔ قفل‌شده بازیابی شد.</item>
+    </plurals>
+    <plurals name="settings_backup_restored_settings">
+        <item quantity="zero">%1$d تنظیم بازیابی شد.</item>
+        <item quantity="one">%1$d تنظیم بازیابی شد.</item>
+        <item quantity="two">%1$d تنظیم بازیابی شد.</item>
+        <item quantity="few">%1$d تنظیم بازیابی شد.</item>
+        <item quantity="many">%1$d تنظیم بازیابی شد.</item>
+        <item quantity="other">%1$d تنظیم بازیابی شد.</item>
+    </plurals>
+    <string name="settings_backup_restore_credentials_note">پین، الگو یا گذرواژهٔ فعلی شما بدون تغییر باقی ماند.</string>
+    <string name="settings_ok_button">باشه</string>
+
+    <!-- Updates -->
+    <string name="settings_update_check_title">بررسی خودکار به‌روزرسانی‌ها</string>
+    <string name="settings_update_check_desc">جستجوی نسخه‌های جدید در GitHub</string>
+    <string name="settings_update_check_now_title">بررسی به‌روزرسانی‌ها</string>
+    <string name="settings_update_checking">در حال بررسی…</string>
+    <string name="settings_update_current_version">شما از نسخهٔ %1$s استفاده می‌کنید</string>
+    <string name="settings_update_latest">شما از جدیدترین نسخه استفاده می‌کنید</string>
+    <string name="settings_update_check_failed">بررسی به‌روزرسانی‌ها ممکن نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="settings_update_check_footer">این تنها زمانی است که برنامه به اینترنت متصل می‌شود. هیچ اطلاعاتی دربارهٔ شما یا برنامه‌هایتان ارسال نمی‌شود.</string>
+
+    <!-- Backend -->
+    <string name="settings_backend_accessibility_title">سرویس دسترسی‌پذیری</string>
+    <string name="settings_backend_accessibility_desc">روش استاندارد که روی بیشتر دستگاه‌ها کار می‌کند</string>
+    <string name="settings_backend_usage_stats_title">آمار استفاده</string>
+    <string name="settings_backend_usage_stats_desc">روش آزمایشی که از آمار استفادهٔ برنامه‌ها بهره می‌برد</string>
+    <string name="settings_backend_shizuku_title">Shizuku</string>
+    <string name="settings_backend_shizuku_desc">روش پیشرفته با استفاده از Shizuku و APIهای داخلی</string>
+
+    <!-- Advanced -->
+    <string name="settings_logging_title">گزارش‌های اشکال‌زدایی</string>
+    <string name="settings_logging_desc">ثبت گزارش‌های تفصیلی برای عیب‌یابی</string>
+    <string name="settings_share_logs">اشتراک‌گذاری گزارش‌ها</string>
+    <string name="settings_share_audit_logs">اشتراک‌گذاری گزارش‌های امنیتی</string>
+
+    <!-- About -->
+    <string name="settings_about_app_name">App Lock Revived</string>
+    <string name="settings_about_version">نسخه %1$s (%2$d)</string>
+    <string name="settings_about_tagline">رایگان، متن‌باز و بدون تبلیغات</string>
+    <string name="settings_about_developed_by">توسعه‌یافته توسط Riyad M</string>
+    <string name="settings_about_source_title">کد منبع</string>
+    <string name="settings_about_source_desc">github.com/riyadmondol2006/AppLock-Revived</string>
+    <string name="settings_about_releases_title">نسخه‌ها</string>
+    <string name="settings_about_releases_desc">تغییرات و دانلودها</string>
+    <string name="settings_about_issue_title">گزارش مشکل</string>
+    <string name="settings_about_issue_desc">باگی پیدا کردید یا ایده‌ای دارید؟ به ما بگویید</string>
+    <string name="settings_about_credits_title">تقدیرها</string>
+    <string name="settings_about_credits_desc">بر پایهٔ AppLock ساخته‌شده توسط Pranav Purwar (aload0)</string>
+    <string name="settings_about_license_title">مجوز</string>
+    <string name="settings_about_license_desc">مجوز MIT</string>
+    <string name="settings_no_browser">هیچ برنامه‌ای برای باز کردن پیوندها موجود نیست</string>
+
+    <!-- Support sheet -->
+    <string name="settings_support_sheet_title">از App Lock Revived لذت می‌برید؟</string>
+    <string name="settings_support_sheet_message">App Lock Revived رایگان، متن‌باز و بدون تبلیغات است. می‌توانید با ستاره دادن به پروژه در GitHub، گزارش باگ یا به اشتراک گذاشتن آن با دوستانتان از آن حمایت کنید.</string>
+    <string name="settings_support_sheet_star">ستاره دادن در GitHub</string>
+
+    <!-- Unlock history -->
+    <string name="history_title">تاریخچهٔ باز کردن</string>
+    <plurals name="history_entry_count">
+        <item quantity="zero">%1$d مورد</item>
+        <item quantity="one">%1$d مورد</item>
+        <item quantity="two">%1$d مورد</item>
+        <item quantity="few">%1$d مورد</item>
+        <item quantity="many">%1$d مورد</item>
+        <item quantity="other">%1$d مورد</item>
+    </plurals>
+    <string name="history_clear_cd">پاک کردن تاریخچه</string>
+    <string name="history_clear_dialog_title">تاریخچهٔ باز کردن پاک شود؟</string>
+    <string name="history_clear_dialog_text">همهٔ باز کردن‌های ثبت‌شده و تلاش‌های ناموفق حذف می‌شوند. این عمل قابل بازگشت نیست.</string>
+    <string name="history_clear_confirm">پاک کردن</string>
+    <string name="history_cleared">تاریخچه پاک شد</string>
+    <plurals name="history_summary_failed">
+        <item quantity="zero">هیچ تلاش ناموفقی در ۲۴ ساعت گذشته نبوده</item>
+        <item quantity="one">یک تلاش ناموفق در ۲۴ ساعت گذشته</item>
+        <item quantity="two">دو تلاش ناموفق در ۲۴ ساعت گذشته</item>
+        <item quantity="few">چند تلاش ناموفق در ۲۴ ساعت گذشته</item>
+        <item quantity="many">تلاش‌های ناموفق در ۲۴ ساعت گذشته</item>
+        <item quantity="other">تلاش ناموفق در ۲۴ ساعت گذشته</item>
+    </plurals>
+    <plurals name="history_summary_success">
+        <item quantity="zero">%1$d باز کردن موفق در همان بازه</item>
+        <item quantity="one">%1$d باز کردن موفق در همان بازه</item>
+        <item quantity="two">%1$d باز کردن موفق در همان بازه</item>
+        <item quantity="few">%1$d باز کردن موفق در همان بازه</item>
+        <item quantity="many">%1$d باز کردن موفق در همان بازه</item>
+        <item quantity="other">%1$d باز کردن موفق در همان بازه</item>
+    </plurals>
+    <string name="history_entry_success">باز شد با %1$s · %2$s</string>
+    <string name="history_entry_failed">تلاش ناموفق با %1$s · %2$s</string>
+    <string name="history_status_success_cd">باز شد</string>
+    <string name="history_status_failed_cd">تلاش ناموفق</string>
+    <string name="history_method_pin">پین</string>
+    <string name="history_method_pattern">الگو</string>
+    <string name="history_method_password">گذرواژه</string>
+    <string name="history_method_biometric">احراز هویت بیومتریک</string>
+    <string name="history_today">امروز</string>
+    <string name="history_yesterday">دیروز</string>
+    <string name="history_disabled_banner">تاریخچهٔ باز کردن خاموش است. تلاش‌های جدید ثبت نمی‌شوند.</string>
+    <string name="history_turn_on">فعال کردن</string>
+    <string name="history_empty_title">هنوز هیچ تلاشی برای باز کردن ثبت نشده</string>
+    <string name="history_empty_desc">وقتی کسی برنامه‌ای قفل‌شده را باز کند یا تلاش کند باز کند، اینجا نمایش داده می‌شود. تاریخچه هرگز از دستگاه شما خارج نمی‌شود.</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="followups_trusted_two_step_note">برنامه‌هایی که روی «دو مرحله‌ای» تنظیم شده‌اند همیشه احراز هویت می‌خواهند، حتی روی شبکهٔ قابل‌اعتماد.</string>
+    <string name="followups_unlock_duration_by_profile">%1$s · تعیین‌شده توسط نمایهٔ %2$s</string>
+    <string name="followups_unlock_duration_sheet_desc_profile">این مقدار پیش‌فرض برای نمایه‌هایی است که مدت باز شدن سفارشی ندارند. نمایهٔ فعال %1$s از مدت خودش استفاده می‌کند: %2$s. می‌توانید آن را در نمایه‌های قفل تغییر دهید.</string>
+    <string name="followups_trusted_security_unknown">تأیید نشد که این شبکه به گذرواژه نیاز دارد، بنابراین نمی‌توان به آن اعتماد کرد</string>
+    <string name="followups_trusted_match_router_required">در این نسخهٔ Android ضروری است، زیرا بدون آن نمی‌تواند بین شبکهٔ شما و شبکهٔ جعلی با همان نام تمایز قائل شود</string>
+    <string name="followups_trusted_match_router_off_warning">خاموش: هر کسی می‌تواند شبکهٔ Wi-Fi با همان نام بسازد. فقط نام و نوع گذرواژه بررسی می‌شود</string>
+    <string name="followups_trusted_name_only_title">آیا می‌خواهید به هر روتری با این نام اعتماد کنید؟</string>
+    <string name="followups_trusted_name_only_text">هر کسی می‌تواند شبکهٔ Wi-Fi با همان نام بسازد. بدون تأیید روتر، شبکهٔ جعلی که از همان نوع گذرواژه استفاده می‌کند نیز برنامه‌های قفل‌شدهٔ شما را بدون پرسیدن از شما باز می‌کند. این گزینه را فقط در صورتی خاموش کنید که شبکه‌تان چند نقطهٔ دسترسی دارد.</string>
+    <string name="followups_trusted_name_only_confirm">اعتماد به هر روتر</string>
+    <string name="followups_trusted_router_unavailable">در حال حاضر خواندن آدرس روتر ممکن نیست، بنابراین این شبکه ذخیره نمی‌شود. لحظاتی بعد دوباره تلاش کنید.</string>
+    <string name="followups_trusted_saved_needs_router">استفاده نشده: این نسخهٔ Android به آدرس روتر نیاز دارد. آن را حذف کنید و دوباره اضافه کنید</string>
+    <string name="followups_automation_blocked_title">دستورهای خودکارسازی مسدود هستند</string>
+    <string name="followups_automation_holders_error">بررسی برنامه‌هایی که مجوز خودکارسازی دارند ممکن نشد، بنابراین همهٔ دستورها رد می‌شوند</string>
+    <string name="followups_automation_legacy_warning">برنامه‌هایی که برای نسخهٔ قدیمی Android طراحی شده‌اند و ممکن است بدون پرسیدن از شما مجوز خودکارسازی گرفته باشند: %1$s. همهٔ دستورها رد می‌شوند تا زمانی که مجوز را از این برنامه‌ها پس بگیرید یا آن‌ها را حذف نصب کنید.</string>
+    <string name="followups_automation_holders_title">برنامه‌هایی که می‌توانند App Lock Revived را کنترل کنند</string>
+    <string name="followups_automation_holders_none">هیچ برنامه‌ای مجوز خودکارسازی ندارد</string>
+    <string name="followups_automation_holder_legacy">%1$s (برنامهٔ قدیمی، مسدود)</string>
+    <string name="followups_automation_outcome_legacy">رد شد، یک برنامهٔ قدیمی مجوز دارد</string>
+    <string name="followups_update_channel_name">به‌روزرسانی‌های برنامه</string>
+    <string name="followups_update_notification_title">App Lock Revived %1$s در دسترس است</string>
+    <string name="followups_update_notification_text">برای دیدن تازه‌ها و به‌روزرسانی ضربه بزنید</string>
+</resources>
